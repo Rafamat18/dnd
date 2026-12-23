@@ -82,7 +82,45 @@ dialog::backdrop{background:#0008}
 #pop input{width:90px;height:48px;text-align:center;font-size:22px}
 body.popping{padding-bottom:150px}
 body.popping #toast{bottom:145px}
+#fx{width:min(430px,94vw);text-align:center;background:radial-gradient(circle at 50% 35%,#4a2e1c,#160d08 75%);color:#f3e2b3;border:2px solid #c9a24b;border-radius:18px;box-shadow:0 0 0 4px #1b0f08,0 20px 60px #000c;cursor:pointer;user-select:none;-webkit-user-select:none;overflow-x:hidden}
+#fx::backdrop{background:#000b}
+#fx small{color:#bda77a}
+.fxt{font:700 19px Cinzel,Georgia,serif;letter-spacing:.04em}
+.fxd{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:100px;margin:6px 0}
+.fxd .off{opacity:.3;filter:grayscale(1)}
+.fxd small{display:block}
+.fxp{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:30px}
+.fxp span{border:1px solid #c9a24b;border-radius:16px;padding:3px 11px;background:#0006;animation:chip .3s ease-out}
+.fxr{font:700 58px/1.15 Cinzel,Georgia,serif;color:#ffe9a8;text-shadow:0 0 18px #c9a24b88}
+.fxr.pop{animation:pop .3s ease-out}
+.fxc{font:700 16px Cinzel,Georgia,serif;letter-spacing:.12em}
+#fx[data-crit="1"]{box-shadow:0 0 0 4px #1b0f08,0 0 60px 8px #ffcf4a}
+#fx[data-crit="1"] .fxc{color:#ffd85a}
+#fx[data-crit="-1"]{box-shadow:0 0 0 4px #1b0f08,0 0 60px 8px #b3201a}
+#fx[data-crit="-1"] .fxc{color:#ff7b6b}
+@keyframes chip{from{opacity:0;transform:translateY(14px) scale(.7)}}
+@keyframes pop{50%{transform:scale(1.25)}}
+/* tema tavolo da gioco */
+body.dnd{--bg:#3a2313;--card:#f0dfb6;--ink:#2e1c0d;--mut:#6b5030;--line:#b3935c;--acc:#7b1e12;--on:#f8e6ad;--paper:radial-gradient(ellipse at center,#0000 55%,#8a5a2333 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .28 0 0 0 0 .08 0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(#f5e7c2,#ead6a6);color:var(--ink);background:#3a2313;font-family:'EB Garamond',Georgia,serif;font-size:16px;color-scheme:light}
+body.dnd::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 30%,#0000 40%,#0009 100%),repeating-linear-gradient(90deg,#0000 0 126px,#160a03cc 126px 129px,#ffd9a012 129px 131px,#0000 131px 220px,#160a03cc 220px 223px,#0000 223px 340px),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='600'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09 .006' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .03 0 0 0 0 0 0 0 0 2.2 -.85'/%3E%3C/filter%3E%3Crect width='340' height='600' filter='url(%23w)'/%3E%3C/svg%3E"),linear-gradient(90deg,#5d3a1f,#70471f 30%,#553318 55%,#69421f 80%,#5a371c)}
+.dnd section,.dnd .fr,.dnd .hd,.dnd .ab,.dnd .pill,.dnd .trio>div,.dnd dialog:not(#fx),.dnd #pop{background:var(--paper);border-color:#6a431d;box-shadow:inset 0 0 0 1px #c9a24b,0 4px 10px #0007}
+.dnd .fr{border-width:2px}
+.dnd .fr::before{content:'❖';position:absolute;top:-11px;left:50%;transform:translateX(-50%);color:#c9a24b;text-shadow:0 1px 2px #000;font-size:15px;line-height:18px}
+.dnd h2,.dnd .fr>h2,.dnd .hd .name,.dnd .ab b,.dnd .trio>div,.dnd .pill,.dnd nav button,.dnd .lv>b{font-family:Cinzel,Georgia,serif}
+.dnd h2,.dnd .fr>h2{color:var(--acc)}
+.dnd .fr>h2{border-top:1px solid #b3935c;padding-top:5px}
+.dnd input:not([type=checkbox]),.dnd textarea,.dnd select{background:#fff8e266;border-color:#b3935c;color:var(--ink);font-family:inherit}
+.dnd .ab input,.dnd .trio input,.dnd .trio select{background:none}
+.dnd button{background:linear-gradient(#f9ecc8,#dcc086);border-color:#7a5524;color:var(--ink);font-family:inherit;box-shadow:0 1px 2px #0006}
+.dnd button:active{transform:translateY(1px)}
+.dnd .trio button{background:none;box-shadow:none}
+.dnd button.on{background:radial-gradient(circle at 35% 30%,#b23a24,#64120a);border-color:#c9a24b;color:var(--on)}
+.dnd nav{background:linear-gradient(#3b1710,#24100a);border-bottom:3px solid #c9a24b;box-shadow:0 4px 14px #000a}
+.dnd nav button{background:none;border-color:#8d6c33;color:#f0d99a;box-shadow:none;font-size:13px}
+.dnd nav button.on{background:linear-gradient(#e8c977,#b08a35);color:#2a1406}
+.dnd footer{color:#e6d3a6!important;text-shadow:0 1px 2px #000}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap">
 </head>
 <body>
 <nav id="nav"></nav>
@@ -160,8 +198,83 @@ const sg=n=>(n>=0?'+':'')+n;
 const bonus=(k,a)=>mod(a)+pb()*(S.prof[k]||0)+(k.startsWith('ts_')?num('savebonus'):0);
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',4000)}
 const die=n=>1+Math.floor(Math.random()*n);
-function d20(name,b){let a=die(20),c=die(20),r=a,extra='';if(mode){r=mode>0?Math.max(a,c):Math.min(a,c);extra=` [${a}, ${c}]`}toast(`${name}: ${r}${extra} ${sg(b)} = ${r+b}${r==20?' · 20 naturale!':r==1?' · 1 naturale':''}`)}
-function roll(expr){const re=/([+-]?)\s*(\d*)d(\d+)|([+-])\s*(\d+)/gi;let m,t=0,out=[];while(m=re.exec(expr)){if(m[3]){const s=m[1]=='-'?-1:1,r=[];for(let i=0;i<Math.min(+m[2]||1,100);i++)r.push(die(+m[3]));t+=s*r.reduce((x,y)=>x+y,0);out.push(`${m[1]}[${r.join(', ')}]`)}else{t+=+(m[4]+m[5]);out.push(m[4]+m[5])}}toast(out.length?`${expr}: ${out.join(' ')} = ${t}`:'Scrivi i dadi così: 1d8+3')}
+// ---------- Opzioni di questo dispositivo ----------
+let OPT={anim:true,theme:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('dnd-opts')))}catch(e){}
+const applyTheme=()=>document.body.classList.toggle('dnd',!!OPT.theme);applyTheme();
+document.addEventListener('change',e=>{const k=e.target.dataset.o;if(!k)return;OPT[k]=e.target.checked;try{localStorage.setItem('dnd-opts',JSON.stringify(OPT))}catch(x){}applyTheme()});
+const optBox=()=>box('Aspetto e dadi',[['anim','Dadi animati','Il dado rotola sullo schermo e i bonus si sommano al risultato.'],['theme','Tema tavolo da gioco','Legno, pergamena e finiture in ottone.']].map(([k,l,d])=>`<label class="row" style="padding:6px 0;flex-wrap:nowrap"><input type="checkbox" data-o="${k}" ${OPT[k]?'checked':''}><span><b style="color:var(--ink);font-size:15px">${l}</b><br>${d}</span></label>`).join(''));
+
+// ---------- Tiri ----------
+function parts(name,b){let p=null;const prof=(k,a)=>[{l:AB[a],v:mod(a)},{l:S.prof[k]==2?'Maestria':'Competenza',v:pb()*(S.prof[k]||0)}];
+const ab=Object.keys(AB).find(a=>AB[a]==name),pr=Object.keys(AB).find(a=>'Prova di '+AB[a]==name),sp=S.f.spab in AB?S.f.spab:'int';
+if(name in SK)p=prof(name,SK[name]);else if(ab)p=[...prof('ts_'+ab,ab),{l:'Oggetti',v:num('savebonus')}];else if(pr)p=[{l:AB[pr],v:mod(pr)}];
+else if(name=='Iniziativa')p=[{l:'Destrezza',v:mod('des')},{l:'Bonus',v:num('initbonus')}];else if(name=='Attacco con incantesimo')p=[{l:'Competenza',v:pb()},{l:AB[sp],v:mod(sp)}];
+if(!p||p.reduce((s,x)=>s+x.v,0)!=b)p=[{l:'Bonus',v:b}];return{title:ab?'Tiro salvezza: '+name:name,parts:p.filter(x=>x.v)}}
+function d20(name,b){let a=die(20),c=die(20),r=a,extra='';if(mode){r=mode>0?Math.max(a,c):Math.min(a,c);extra=` [${a}, ${c}]`}
+const msg=`${name}: ${r}${extra} ${sg(b)} = ${r+b}${r==20?' · 20 naturale!':r==1?' · 1 naturale':''}`;
+if(!OPT.anim)return toast(msg);
+const dice=mode?[{s:20,v:a},{s:20,v:c,off:true}]:[{s:20,v:a}];if(mode){const keepA=a==r;dice[0].off=!keepA;dice[1].off=keepA}
+const x=parts(name,b);showDice({title:x.title,sub:mode?(mode>0?'Con vantaggio':'Con svantaggio'):'',dice,base:r,parts:x.parts,total:r+b,crit:r==20?1:r==1?-1:0})}
+function roll(expr){const re=/([+-]?)\s*(\d*)d(\d+)|([+-])\s*(\d+)/gi;let m,t=0,flat=0,base=0,out=[],dice=[];
+while(m=re.exec(expr)){if(m[3]){const s=m[1]=='-'?-1:1,sides=+m[3],r=[];if(sides<2)continue;for(let i=0;i<Math.min(+m[2]||1,100);i++)r.push(die(sides));const sum=s*r.reduce((x,y)=>x+y,0);t+=sum;base+=sum;out.push(`${m[1]}[${r.join(', ')}]`);r.forEach(v=>dice.push({s:sides,v,neg:s<0}))}else{const v=+(m[4]+m[5]);t+=v;flat+=v;out.push(m[4]+m[5])}}
+const msg=out.length?`${expr}: ${out.join(' ')} = ${t}`:'Scrivi i dadi così: 1d8+3';
+if(OPT.anim&&dice.length)showDice({title:expr,dice,base,parts:flat?[{l:'Modificatore',v:flat}]:[],total:t,crit:0});else toast(msg);
+return msg}
+
+// ---------- Dadi 3D ----------
+const V={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]},mul:(M,v)=>M.map(r=>V.dot(r,v))};
+const SOLIDS={};
+function solid(s){const k=[4,6,8,10,12,20].includes(s)?s:s==100?10:s<4?6:20;if(SOLIDS[k])return SOLIDS[k];
+const P=(1+Math.sqrt(5))/2,q=[];const signs=(x,y,z)=>{for(const a of x?[x,-x]:[0])for(const b of y?[y,-y]:[0])for(const c of z?[z,-z]:[0])q.push([a,b,c])};
+if(k==4)q.push([1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]);else if(k==6)signs(1,1,1);else if(k==8){signs(1,0,0);signs(0,1,0);signs(0,0,1)}
+else if(k==20){signs(0,1,P);signs(1,P,0);signs(P,0,1)}else if(k==12){signs(1,1,1);signs(0,1/P,P);signs(1/P,P,0);signs(P,0,1/P)}
+else{const h=.105,c=Math.cos(Math.PI/5),H=h*(1+c)/(1-c);for(let i=0;i<10;i++)q.push([Math.cos(i*Math.PI/5),Math.sin(i*Math.PI/5),i%2?h:-h]);q.push([0,0,H],[0,0,-H])}
+const R=Math.max(...q.map(v=>Math.hypot(...v))),v=q.map(p=>p.map(x=>x/R)),faces=[],seen=new Set;
+for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++)for(let l=j+1;l<v.length;l++){let n=V.norm(V.cross(V.sub(v[j],v[i]),V.sub(v[l],v[i])));if(V.dot(n,v[i])<0)n=n.map(x=>-x);
+if(v.some(p=>V.dot(n,V.sub(p,v[i]))>1e-6))continue;const ids=v.map((p,m)=>Math.abs(V.dot(n,V.sub(p,v[i])))<1e-6?m:-1).filter(m=>m>=0),key=ids.join();if(seen.has(key))continue;seen.add(key);
+const c=[0,1,2].map(d=>ids.reduce((s,m)=>s+v[m][d],0)/ids.length),top=k==10?ids.reduce((a,b)=>Math.abs(v[b][2])>Math.abs(v[a][2])?b:a):ids[0],u=V.norm(V.sub(v[top],c)),r=V.cross(u,n),w=V.cross(n,r);
+ids.sort((a,b)=>Math.atan2(V.dot(V.sub(v[a],c),w),V.dot(V.sub(v[a],c),r))-Math.atan2(V.dot(V.sub(v[b],c),w),V.dot(V.sub(v[b],c),r)));
+faces.push({ids,n,c,r,u:w,size:Math.min(...ids.map((m,x)=>{const a=v[m],b=v[ids[(x+1)%ids.length]];return Math.hypot(...V.sub([0,1,2].map(d=>(a[d]+b[d])/2),c))}))})}
+return SOLIDS[k]={v,faces}}
+function rot(axis,a){const[x,y,z]=axis,c=Math.cos(a),s=Math.sin(a),t=1-c;return[[t*x*x+c,t*x*y-s*z,t*x*z+s*y],[t*x*y+s*z,t*y*y+c,t*y*z-s*x],[t*x*z-s*y,t*y*z+s*x,t*z*z+c]]}
+const mm=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+function makeDie(d,size){const so=solid(d.s),cv=document.createElement('canvas'),px=Math.min(2,window.devicePixelRatio||1);cv.width=cv.height=size*px;cv.style.width=cv.style.height=size+'px';
+const win=Math.floor(Math.random()*so.faces.length),f=so.faces[win],nums=so.faces.map((_,i)=>1+(i*7+3)%Math.max(d.s,so.faces.length));const dup=nums.indexOf(d.v);if(dup>=0)nums[dup]=nums[win];nums[win]=d.v;
+const base=mm(rot([1,0,0],-.16),mm(rot([0,1,0],.14),[f.r,f.u,f.n])),axis=V.norm([Math.random()-.5,Math.random()-.5,(Math.random()-.5)*.6]),spin=10+Math.random()*5;
+const g=cv.getContext('2d');
+const draw=(t,crit)=>{const e=1-Math.pow(1-t,3),M=mm(rot(axis,spin*(1-e)),base),S2=size*px,hop=Math.abs(Math.sin(t*Math.PI*3))*(1-t)*S2*.1,cx=S2/2,cy=S2/2-hop,R=S2*.4;
+g.clearRect(0,0,S2,S2);g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(cx,S2*.91,R*(.85-hop/S2),R*.14,0,0,7);g.fill();
+const pts=so.v.map(p=>{const q=V.mul(M,p),k=1+q[2]*.08;return[cx+q[0]*R*k,cy-q[1]*R*k]});
+for(const{x,i,n}of so.faces.map((x,i)=>({x,i,n:V.mul(M,x.n)})).filter(o=>o.n[2]>0).sort((a,b)=>a.n[2]-b.n[2])){
+const l=Math.max(0,V.dot(n,V.norm([-.4,.6,.7]))),hue=crit>0?[70+l*185,50+l*150,8+l*30]:crit<0?[55+l*150,8+l*22,8+l*18]:[40+l*120,12+l*24,14+l*22];
+g.beginPath();x.ids.forEach((m,j)=>g[j?'lineTo':'moveTo'](...pts[m]));g.closePath();g.fillStyle=`rgb(${hue.map(Math.round)})`;g.fill();g.lineWidth=S2*.011;g.lineJoin='round';g.strokeStyle='#d9b45a';g.stroke();
+const c=V.mul(M,x.c),r=V.mul(M,x.r),u=V.mul(M,x.u),k=1+c[2]*.08;g.save();g.transform(r[0],-r[1],-u[0],u[1],cx+c[0]*R*k,cy-c[1]*R*k);
+const label=String(nums[i]),fs=x.size*R*(label.length>2?.75:label.length>1?.98:1.2);g.font=`700 ${fs}px Cinzel,Georgia,serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=crit>0?'#2a1700':'#fbe8b0';g.fillText(label,0,fs*.06);g.restore()}};
+return{cv,draw}}
+const fx=document.createElement('dialog');fx.id='fx';document.body.appendChild(fx);
+let fxRun=0,fxSkip=null,fxTimers=[];
+function showDice(o){const run=++fxRun;fxTimers.forEach(clearTimeout);fxTimers=[];
+const shown=o.dice.slice(0,8),size=shown.length==1?230:shown.length==2?150:96;
+fx.innerHTML=`<div class="fxt">${esc(o.title)}</div><small>${esc(o.sub||'')}</small><div class="fxd"></div>${o.dice.length>8?`<small>e altri ${o.dice.length-8} dadi</small>`:''}<div class="fxp"></div><div class="fxr" aria-live="polite">&nbsp;</div><div class="fxc">&nbsp;</div><small class="fxh">Tocca per saltare</small>`;
+const dice=shown.map(d=>{const x=makeDie(d,size),w=document.createElement('div');w.appendChild(x.cv);if(d.neg)w.insertAdjacentHTML('beforeend','<small>da sottrarre</small>');fx.querySelector('.fxd').appendChild(w);return{...x,d,w}});
+if(!fx.open)fx.showModal();
+const res=fx.querySelector('.fxr'),chips=fx.querySelector('.fxp'),note=fx.querySelector('.fxc'),hint=fx.querySelector('.fxh');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,dur=calm?0:1400,t0=performance.now();
+let done=false,landed=false;
+const finish=()=>{done=true;fxSkip=null;fxTimers.forEach(clearTimeout);land();chips.innerHTML=o.parts.map(chip).join('');total(o.total);hint.textContent='Tocca per chiudere'};
+const chip=p=>`<span><b>${sg(p.v)}</b> ${esc(p.l)}</span>`;
+const total=v=>{res.textContent=v;res.classList.remove('pop');void res.offsetWidth;res.classList.add('pop')};
+const land=()=>{if(landed)return;landed=true;for(const x of dice){x.draw(1,x.d.off?0:o.crit);x.w.classList.toggle('off',!!x.d.off)}
+if(o.crit){fx.dataset.crit=o.crit;note.textContent=o.crit>0?'20 NATURALE!':'1 NATURALE'}};
+delete fx.dataset.crit;fxSkip=finish;
+const frame=now=>{if(run!=fxRun||done)return;const t=dur?Math.min(1,(now-t0)/dur):1;if(t<1){dice.forEach(x=>x.draw(t,0));return requestAnimationFrame(frame)}
+land();total(o.base);let sum=o.base;const later=(f,ms)=>fxTimers.push(setTimeout(()=>run==fxRun&&!done&&f(),ms));
+o.parts.forEach((p,i)=>{later(()=>chips.insertAdjacentHTML('beforeend',chip(p)),450+i*600);later(()=>{sum+=p.v;total(sum)},750+i*600)});
+later(finish,450+o.parts.length*600)};
+dice.forEach(x=>x.draw(0,0));requestAnimationFrame(frame)}
+fx.addEventListener('click',e=>{e.stopPropagation();fxSkip?fxSkip():fx.close()});
+fx.addEventListener('close',()=>{if(fx.open)return;fxRun++;fxTimers.forEach(clearTimeout);fxSkip=null});
+
 
 const inp=(k,l,type='text')=>`<label>${l}<input data-f="${k}" type="${type}" value="${esc(S.f[k])}"></label>`;
 const area=(k,l)=>`<label>${l}<textarea data-f="${k}">${esc(S.f[k])}</textarea></label>`;
@@ -247,14 +360,14 @@ ${fr('Note',ta('impnote','Note sull\'imp',4))}
 </div></div>`}
 const VIEWS={
 Scheda:page1,Storia:page2,Incantesimi:page3,Imp:pageImp,
-Dati:()=>syncBox()+box('Personaggi',`<div class="row"><button data-a="new">Nuovo personaggio</button><button data-a="silas">Aggiungi una copia di Silas dal PDF</button><button data-a="reset">Elimina il personaggio aperto</button></div>`)
+Dati:()=>optBox()+syncBox()+box('Personaggi',`<div class="row"><button data-a="new">Nuovo personaggio</button><button data-a="silas">Aggiungi una copia di Silas dal PDF</button><button data-a="reset">Elimina il personaggio aperto</button></div>`)
 +box('Salva o trasferisci la scheda',`<p>Copia di riserva della scheda aperta: copia il testo e conservalo, oppure importane uno.</p><textarea id="json">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Copia</button><button data-a="import">Importa dal riquadro</button></div>`)};
 
 function render(){
 if(tab=='Imp'&&!hasImp())tab='Scheda';
 $('head').innerHTML=`<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><select id="who" aria-label="Personaggio">${DB.list.map((c,i)=>`<option value="${i}" ${i==DB.cur?'selected':''}>${esc(c.f.name||'Senza nome')}</option>`).join('')}</select><button data-a="mode" class="${mode?'on':''}" style="white-space:nowrap">${['Svantaggio','Tiro normale','Vantaggio'][mode+1]}</button></div>`
 +(tab=='Scheda'?`<section class="hd"><label>Nome del personaggio<input class="name" data-f="name" value="${esc(S.f.name)}"></label><div class="g">${inp('class','Classe e sottoclasse')}${inp('level','Livello','number')}${inp('background','Background')}${inp('player','Nome del giocatore')}${inp('species','Specie')}${inp('alignment','Allineamento')}${inp('xp','Punti esperienza','number')}</div></section>`:'');
-$('nav').innerHTML=Object.keys(VIEWS).filter(t=>t!='Imp'||hasImp()).map(t=>`<button data-a="tab" data-n="${t}" class="${t==tab?'on':''}">${t}</button>`).join('');
+$('nav').innerHTML=Object.keys(VIEWS).filter(t=>t!='Imp'||hasImp()).map(t=>`<button data-a="tab" data-n="${t}" class="${t==tab?'on':''}">${t=='Dati'?'Opzioni':t}</button>`).join('');
 $('main').innerHTML=VIEWS[tab]();
 document.querySelectorAll('#head input[type=number],#main input[type=number][data-f],#main input[data-slot]').forEach(i=>i.readOnly=true)}
 
@@ -271,7 +384,7 @@ else if(a=='roll')return roll(n);
 else if(a=='die')return roll('1d'+b);
 else if(a=='free')return roll($('expr').value);
 else if(a=='atk')return d20(x.name,parseInt(x.atk)||0);
-else if(a=='dmg'){roll(x.dmg||'');if($('dlg').open)$('res').textContent=$('toast').textContent;return}
+else if(a=='dmg'){const m=roll(x.dmg||'');if($('dlg').open)$('res').textContent=m;return}
 else if(a=='open')return open_(k,i);
 else if(a=='add')return form(k,-1,t.dataset.b);
 else if(a=='qty')x.qty=Math.max(0,(+(x.qty??1))+b);
@@ -288,7 +401,7 @@ else if(a=='use')x.spent=((x.spent||0)+1)%(+x.uses+1);
 else if(a=='slot')S.used[n]=S.used[n]==b?b-1:b;
 else if(a=='death')S.death[n]=S.death[n]==b?b-1:b;
 else if(a=='hurt'||a=='heal'){let v=Math.max(0,+$('delta').value||0);if(a=='heal'){if(v>0){if(num('hp')==0)S.death={s:0,f:0};S.f.hp=Math.min(num('hpmax'),num('hp')+v)}}else{const ab=Math.min(v,num('temp'));S.f.temp=num('temp')-ab;S.f.hp=Math.max(0,num('hp')-(v-ab))}}
-else if(a=='hd'){const d=parseInt(String(S.f.hddie||'').replace(/\D/g,''));if(!d)return toast('Indica prima il dado vita, es. d8');if(num('hdspent')>=num('level'))return toast('Dadi vita esauriti');const r=die(d),h=Math.max(1,r+mod('cos'));S.f.hdspent=num('hdspent')+1;S.f.hp=Math.min(num('hpmax'),num('hp')+h);toast(`Dado vita: ${r} ${sg(mod('cos'))} → recuperi ${h} PF`)}
+else if(a=='hd'){const d=parseInt(String(S.f.hddie||'').replace(/\D/g,''));if(!d)return toast('Indica prima il dado vita, es. d8');if(num('hdspent')>=num('level'))return toast('Dadi vita esauriti');const r=die(d),h=Math.max(1,r+mod('cos'));S.f.hdspent=num('hdspent')+1;S.f.hp=Math.min(num('hpmax'),num('hp')+h);if(OPT.anim)showDice({title:'Dado vita: punti ferita recuperati',dice:[{s:d,v:r}],base:r,parts:mod('cos')?[{l:'Costituzione',v:mod('cos')},...(r+mod('cos')<1?[{l:'Minimo 1',v:h-r-mod('cos')}]:[])]:[],total:h,crit:0});else toast(`Dado vita: ${r} ${sg(mod('cos'))} → recuperi ${h} PF`)}
 else if(a=='short'){if(/warlock/i.test(S.f.class))S.used={};toast(/warlock/i.test(S.f.class)?'Riposo breve: slot del patto recuperati':'Riposo breve: spendi i dadi vita e ripristina gli usi che si ricaricano')}
 else if(a=='long'){S.f.hp=num('hpmax');S.f.temp=0;S.f.hdspent=0;S.used={};S.death={s:0,f:0};['features','traits','feats'].forEach(k=>S[k].forEach(x=>x.spent=0));toast('Riposo lungo completato')}
 else if(a=='syncon'){const v=$('token').value.trim();if(!v)return toast('Incolla prima il codice');SY={token:v};saveSY();render();return syncNow()}
