@@ -214,6 +214,13 @@ body.warlock::after{content:'';position:fixed;left:50%;top:50%;width:150vmin;hei
 @keyframes wpulse{from{opacity:.45}to{opacity:1}}
 @keyframes wflame{from{transform:scale(.85,.9)}to{transform:scale(1.1,1.15)}}
 @media(prefers-reduced-motion:reduce){#embers{display:none!important}body.warlock::after,.ten,.aura,.flame{animation:none}.eyes{animation:none;opacity:1}}
+.nb{max-width:820px;margin-inline:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.nb input{-webkit-user-select:text;user-select:text;margin-bottom:8px}
+#nbar .row{margin-bottom:8px;gap:6px}
+#nbar .ink{width:34px;height:34px;border-radius:50%;padding:0;border:2px solid #0004}
+#nbar .ink.sel{outline:3px solid var(--acc);outline-offset:2px}
+#nbar .pn{min-width:52px;text-align:center}
+#pad{display:block;width:100%;aspect-ratio:5/7;background:#fdf8ea;border-radius:8px;border:1px solid var(--line);cursor:crosshair}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap">
 </head>
@@ -464,8 +471,78 @@ ${fr('Patto della catena','<p>Il warlock può lanciare trova famiglio come azion
 ${inv?fr('Investitura del Signore delle Catene',`<p><b>Velocità:</b> volo o nuoto 12 m, a scelta.<br><b>Attacco rapido:</b> come azione bonus gli ordini di attaccare.<br><b>Danni:</b> contundenti, perforanti o taglienti possono diventare necrotici o radiosi.<br><b>CD:</b> i tiri salvezza che impone usano la tua CD incantesimi (${8+pb()+mod(S.f.spab in AB?S.f.spab:'car')}).<br><b>Resistenza:</b> quando subisce danni puoi usare la tua reazione per dargli resistenza.</p>`):''}
 ${fr('Note',ta('impnote','Note sull\'imp',4))}
 </div></div>`}
+// ---------- Appunti a mano libera ----------
+// Stanno in DB.notes, fuori dai personaggi: ogni tratto ha un id, così due dispositivi si uniscono senza sovrascriversi.
+var drawing=false;
+(()=>{
+const W=1000,H=1400,INK=['#23180f','#b3261e','#1f57b5','#1d7a43','#7b2fbf','#ffd60a'],NAMES=['Nero','Rosso','Blu','Verde','Viola','Evidenziatore'],PAPER=['Righe','Quadretti','Bianco'];
+let cur=localStorage.getItem('dnd-page')||'',tool='pen',color=0,size=3,undo=[],live=null,pid=null,armed=0,cv,g,base,bg;
+const uid=()=>Date.now().toString(36).padStart(9,'0')+Math.random().toString(36).slice(2,6);
+const notes=()=>DB.notes||(DB.notes={});
+const ids=()=>Object.keys(notes()).sort();
+const blankPage=()=>({mt:0,title:'',paper:0,s:[],x:[]});
+const page=()=>notes()[cur]||blankPage();
+// la pagina nasce solo quando ci si scrive qualcosa
+const own=()=>{if(!notes()[cur]){cur=cur||uid();notes()[cur]=blankPage();remember()}return notes()[cur]};
+const remember=()=>{try{localStorage.setItem('dnd-page',cur)}catch(e){}};
+const fingerOn=()=>OPT.finger??Math.min(screen.width,screen.height)<700;
+function touched(){if(notes()[cur])notes()[cur].mt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('Spazio pieno: elimina qualche pagina di appunti')}schedule()}
+function paper(c,type){c.fillStyle='#fdf8ea';c.fillRect(0,0,W,H);c.strokeStyle='#9bb4cc88';c.lineWidth=1.5;c.beginPath();
+if(type!=2){for(let y=100;y<H;y+=50){c.moveTo(0,y);c.lineTo(W,y)}if(type==1)for(let x=50;x<W;x+=50){c.moveTo(x,0);c.lineTo(x,H)}}c.stroke();
+if(type==0){c.strokeStyle='#d9777788';c.beginPath();c.moveTo(80,0);c.lineTo(80,H);c.stroke()}}
+// punti: x,y,pressione (0-9) in fila
+function stroke(c,s){const p=s.p;c.save();c.lineCap=c.lineJoin='round';c.strokeStyle=c.fillStyle=INK[s.c];
+if(s.c==5){c.globalAlpha=.38;c.lineWidth=s.w*7;c.beginPath();c.moveTo(p[0],p[1]);for(let i=3;i<p.length;i+=3)c.lineTo(p[i],p[i+1]);if(p.length<6)c.lineTo(p[0]+.1,p[1]);c.stroke()}
+else if(p.length<6){c.beginPath();c.arc(p[0],p[1],s.w*(.35+p[2]/9),0,7);c.fill()}
+else{let ax=p[0],ay=p[1];for(let i=3;i<p.length;i+=3){const last=i+3>=p.length,mx=last?p[i]:(p[i]+p[i+3])/2,my=last?p[i+1]:(p[i+1]+p[i+4])/2;
+c.lineWidth=s.w*(.55+p[i+2]/7);c.beginPath();c.moveTo(ax,ay);c.quadraticCurveTo(p[i],p[i+1],mx,my);c.stroke();ax=mx;ay=my}}c.restore()}
+function redraw(){if(!cv)return;const k=cv.width/W;bg.setTransform(k,0,0,k,0,0);paper(bg,page().paper);for(const s of page().s)stroke(bg,s);show()}
+function show(){g.setTransform(1,0,0,1,0,0);g.drawImage(base,0,0);if(live){const k=cv.width/W;g.setTransform(k,0,0,k,0,0);stroke(g,live)}}
+const at=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*W/r.width),Math.round((e.clientY-r.top)*H/r.height),e.pointerType=='pen'?Math.min(9,Math.round(e.pressure*9)):4]};
+function erase([x,y]){const n=notes()[cur];if(!n)return;const hit=n.s.filter(s=>{const R=14+s.w*(s.c==5?3.5:1),p=s.p;for(let i=0;i<p.length;i+=3){const j=Math.min(i+3,p.length-3),dx=p[j]-p[i],dy=p[j+1]-p[i+1],t=Math.max(0,Math.min(1,((x-p[i])*dx+(y-p[i+1])*dy)/(dx*dx+dy*dy||1)));if(Math.hypot(x-p[i]-t*dx,y-p[i+1]-t*dy)<R)return true}return false});
+if(!hit.length)return;n.s=n.s.filter(s=>!hit.includes(s));n.x.push(...hit.map(s=>s.i));live.gone.push(...hit);redraw()}
+function down(e){if(drawing||e.button>0||(e.pointerType=='touch'&&!fingerOn()))return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}drawing=true;pid=e.pointerId;document.activeElement?.blur?.();
+const p=at(e);if(tool=='eraser'){live={c:0,w:0,p:[-99,-99,0],gone:[]};erase(p)}else{live={i:uid(),c:color,w:size,p};show()}}
+function move(e){if(!drawing||e.pointerId!=pid)return;e.preventDefault();const list=e.getCoalescedEvents?.();for(const ev of list&&list.length?list:[e]){const p=at(ev);
+if(tool=='eraser')erase(p);else{const q=live.p,n=q.length;if(Math.hypot(p[0]-q[n-3],p[1]-q[n-2])>=2)q.push(...p)}}if(tool!='eraser')show()}
+function up(e){if(!drawing||e.pointerId!=pid)return;drawing=false;const s=live;live=null;
+if(tool=='eraser'){if(s.gone.length){undo.push({page:cur,back:s.gone});touched()}return}
+own().s.push(s);undo.push({page:cur,add:s.i});stroke(bg,s);show();touched();bar()}
+function back(){let a;while((a=undo.pop())&&!notes()[a.page]);if(!a)return toast('Niente da annullare');cur=a.page;remember();const n=notes()[cur];
+if(a.add){n.s=n.s.filter(s=>s.i!=a.add);n.x.push(a.add)}else for(const s of a.back){const i=uid();n.s.push({...s,i});for(const u of undo)if(u.add==s.i)u.add=i}touched();bar();redraw()}
+function bar(){const el=document.getElementById('nbar');if(!el)return;const list=ids(),n=Math.max(0,list.indexOf(cur)),tot=list.length+(notes()[cur]?0:list.length?1:0)||1,pos=notes()[cur]?n+1:tot;
+const b=(a,v,l,on,extra='')=>`<button type="button" data-nb="${a}" data-v="${v}" class="${on?'on':''}" ${extra}>${l}</button>`;
+el.innerHTML=`<div class="row">${INK.map((c,i)=>`<button type="button" class="ink${tool=='pen'&&color==i?' sel':''}" data-nb="color" data-v="${i}" style="background:${c}" aria-label="${NAMES[i]}"></button>`).join('')}</div>
+<div class="row">${[[2,'Fine'],[3,'Media'],[6,'Grossa']].map(([v,l])=>b('size',v,l,size==v)).join('')}${b('eraser','','Gomma',tool=='eraser')}${b('undo','','↶ Annulla')}</div>
+<div class="row">${b('prev','','◀',0,'aria-label="Pagina precedente"')}<span class="pn">${pos} / ${tot}</span>${b('next','','▶',0,'aria-label="Pagina successiva"')}${b('new','','+ Pagina')}${b('paper','',PAPER[page().paper])}${b('del','',armed?'Confermi?':'Elimina',armed)}${b('finger','',fingerOn()?'Dito: scrive':'Dito: scorre',0)}</div>`;
+const t=document.getElementById('ntitle');if(t&&document.activeElement!=t)t.value=page().title;if(cv)cv.style.touchAction=fingerOn()?'none':'pan-y pinch-zoom'}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-nb]');if(!t)return;const a=t.dataset.nb,v=+t.dataset.v,list=ids();let i=list.indexOf(cur);if(i<0)i=list.length;
+if(a!='del')armed=0;
+if(a=='color'){color=v;tool='pen'}else if(a=='size'){size=v;tool='pen'}else if(a=='eraser')tool=tool=='eraser'?'pen':'eraser';else if(a=='undo')return back();
+else if(a=='prev'||a=='next'){const j=i+(a=='next'?1:-1);if(j<0||j>=list.length)return toast(a=='next'?'Ultima pagina: usa + Pagina':'Sei alla prima pagina');cur=list[j];remember()}
+else if(a=='new'){if(!notes()[cur])return toast('Questa pagina è già vuota');const p=page().paper;cur=uid();notes()[cur]={...blankPage(),paper:p};remember();touched()}
+else if(a=='paper'){const n=own();n.paper=(n.paper+1)%3;touched()}
+else if(a=='del'){if(!notes()[cur])return;if(!armed){armed=1;bar();return}armed=0;DB.deleted['n:'+cur]=Date.now();delete notes()[cur];const l=ids();cur=l[Math.min(i,l.length-1)]||'';remember();touched()}
+else if(a=='finger'){OPT.finger=!fingerOn();try{localStorage.setItem('dnd-opts',JSON.stringify(OPT))}catch(x){}}
+bar();redraw()});
+document.addEventListener('input',e=>{if(e.target.id!='ntitle')return;own().title=e.target.value;touched()});
+function mount(){const el=document.getElementById('pad');if(!el){cv=null;drawing=false;live=null;return}if(el===cv)return;cv=el;g=cv.getContext('2d');base=document.createElement('canvas');bg=base.getContext('2d');drawing=false;live=null;armed=0;
+if(!notes()[cur]){const l=ids();cur=l[l.length-1]||''}
+const fit=()=>{const w=Math.round(cv.getBoundingClientRect().width*Math.min(2,devicePixelRatio||1));if(!w||w==cv.width)return;cv.width=base.width=w;cv.height=base.height=Math.round(w*H/W);redraw()};
+cv.onpointerdown=down;cv.onpointermove=move;cv.onpointerup=cv.onpointercancel=up;cv.oncontextmenu=e=>e.preventDefault();
+// iPad: la penna non deve far scorrere la pagina, il dito sì
+for(const ev of['touchstart','touchmove'])cv.addEventListener(ev,e=>{if(fingerOn()||[...e.changedTouches].some(t=>t.touchType=='stylus'))e.preventDefault()},{passive:false});
+new ResizeObserver(fit).observe(cv);bar();fit()}
+new MutationObserver(mount).observe(document.querySelector('main'),{childList:true});
+window.notesRefresh=()=>{if(!cv)return;if(cur&&DB.deleted['n:'+cur]){const l=ids();cur=l[l.length-1]||''}else if(!notes()[cur]&&!drawing){const l=ids();cur=l[l.length-1]||cur}bar();redraw()};
+window.notesMerge=(remote,del)=>{const out={},mine=notes(),theirs=remote||{};
+for(const id of[...new Set([...Object.keys(mine),...Object.keys(theirs)])].sort()){if(del['n:'+id])continue;const a=mine[id],b=theirs[id],top=!a?b:!b?a:b.mt>a.mt?b:a,x=[...new Set([...(a?.x||[]),...(b?.x||[])])].sort(),gone=new Set(x),m=new Map;
+for(const s of[...(a?.s||[]),...(b?.s||[])])if(!gone.has(s.i))m.set(s.i,s);
+out[id]={mt:top.mt,title:top.title,paper:top.paper,s:[...m.values()].sort((p,q)=>p.i<q.i?-1:1),x}}return out};
+})();
+const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas></section>`;
 const VIEWS={
-Scheda:page1,Storia:page2,Incantesimi:page3,Imp:pageImp,
+Scheda:page1,Storia:page2,Incantesimi:page3,Imp:pageImp,Appunti:pageNotes,
 Dati:()=>optBox()+syncBox()+box('Personaggi',`<div class="row"><button data-a="new">Nuovo personaggio</button><button data-a="silas">Aggiungi una copia di Silas dal PDF</button><button data-a="reset">Elimina il personaggio aperto</button></div>`)
 +box('Salva o trasferisci la scheda',`<p>Copia di riserva della scheda aperta: copia il testo e conservalo, oppure importane uno.</p><textarea id="json">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Copia</button><button data-a="import">Importa dal riquadro</button></div>`)};
 
@@ -555,7 +632,7 @@ async function gh(path,opts={}){const r=await fetch('https://api.github.com'+pat
 if(r.status==401)throw new Error('Codice di accesso non valido o scaduto');
 if(r.status==403||r.status==404)throw new Error('Il codice non ha il permesso "gist", o il gist non esiste più');
 if(!r.ok)throw new Error('GitHub ha risposto '+r.status);return r.json()}
-const payload=()=>({app:'dnd',v:1,list:DB.list.filter(c=>c.mt>0||c.id=='silas'),deleted:DB.deleted});
+const payload=()=>({app:'dnd',v:1,list:DB.list.filter(c=>c.mt>0||c.id=='silas'),deleted:DB.deleted,notes:notesMerge(null,DB.deleted)});
 function merge(remote){const del={...DB.deleted};for(const[k,v]of Object.entries(remote.deleted||{}))del[k]=Math.max(v,del[k]||0);
 const map=new Map(DB.list.map(c=>[c.id,c])),extra=[];
 for(const r of (remote.list||[]).map(fix)){const l=map.get(r.id);
@@ -564,10 +641,10 @@ else if(r.mt>=l.mt){map.set(r.id,r);if(l.mt==1&&sig(r)!=sig(l))extra.push({...l,
 let list=[...map.values(),...extra].filter(c=>!(c.id in del&&del[c.id]>=c.mt));
 if(list.some(c=>c.mt>0||c.id=='silas'))list=list.filter(c=>c.mt>0||c.id=='silas');
 if(!list.length)list=[Object.assign(blank(),{id:newId(),mt:0})];
-const cur=DB.list[DB.cur].id,before=JSON.stringify(DB.list);
+const cur=DB.list[DB.cur].id,before=JSON.stringify([DB.list,DB.notes]);DB.notes=notesMerge(remote.notes,del);
 DB.deleted=del;DB.list=list;const i=list.findIndex(c=>c.id==cur);load(i<0?0:i);
-return JSON.stringify(DB.list)!=before}
-function refresh(){const a=document.activeElement;if($('dlg').open||a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){stale=true;return}stale=false;render()}
+return JSON.stringify([DB.list,DB.notes])!=before}
+function refresh(){if(tab=='Appunti'){stale=false;return notesRefresh()}const a=document.activeElement;if($('dlg').open||a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){stale=true;return}stale=false;render()}
 async function syncNow(){if(!SY.token)return;if(syncing){again=true;return}syncing=true;
 try{if(!SY.gist){let hit;for(let p=1;p<=5&&!hit;p++){const l=await gh('/gists?per_page=100&page='+p);hit=l.find(x=>x.files&&x.files[FILE]);if(l.length<100)break}
 if(!hit)hit=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Scheda D&D – sincronizzazione',public:false,files:{[FILE]:{content:JSON.stringify(payload())}}})});
@@ -576,7 +653,7 @@ const g=await gh('/gists/'+SY.gist),f=g.files&&g.files[FILE];let remote={};
 if(f){const text=f.truncated?await(await fetch(f.raw_url,{cache:'no-store'})).text():f.content;remote=JSON.parse(text)}
 const changed=merge(remote);save(true);
 const out=JSON.stringify(payload());
-if(!f||out!=JSON.stringify({app:'dnd',v:1,list:remote.list,deleted:remote.deleted}))await gh('/gists/'+SY.gist,{method:'PATCH',body:JSON.stringify({files:{[FILE]:{content:out}}})});
+if(!f||out!=JSON.stringify({app:'dnd',v:1,list:remote.list,deleted:remote.deleted,notes:remote.notes}))await gh('/gists/'+SY.gist,{method:'PATCH',body:JSON.stringify({files:{[FILE]:{content:out}}})});
 SY.last=Date.now();SY.err='';if(changed||tab=='Dati')refresh()}
 catch(e){SY.err=e.message=='Failed to fetch'?'GitHub non raggiungibile da qui':e.message;toast('Sincronizzazione: '+SY.err);if(tab=='Dati')refresh()}
 finally{saveSY();syncing=false;if(again){again=false;schedule()}}}
@@ -619,13 +696,13 @@ g.clearRect(0,0,w,h);for(const f of F){f.y=(f.y-f.v+1)%1;const x=f.x*w+Math.sin(
 g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=9;
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798034180';
+const BUILD='1798035196';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
 if(v==BUILD||sessionStorage.getItem('dnd-upd')==v)return;
 // non interrompe mentre si scrive o è aperta una finestra
-if(document.querySelector('dialog[open]')||/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return
+if(drawing||document.querySelector('dialog[open]')||/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return
 sessionStorage.setItem('dnd-upd',v);location.reload()}catch(e){}};
 update();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')update()});
