@@ -61,6 +61,16 @@ dialog .back{margin-bottom:10px}
 #pmenu div{display:flex;gap:6px;justify-content:center}
 #pmenu .ink{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid #0004}
 #pmenu .ink.sel{outline:3px solid var(--acc);outline-offset:2px}
+.egg{display:flex;justify-content:flex-end;margin-top:4px}
+.egg button{font-size:11px;padding:4px 10px;max-width:220px;opacity:.75;text-align:right}
+#bonk{position:fixed;inset:0;z-index:9;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#bonk span{font-size:min(60vw,320px);line-height:1;animation:bonk .55s cubic-bezier(.5,0,1,.6) both}
+#bonk b{font:900 30px Cinzel,Georgia,serif;color:#fff;text-shadow:0 0 8px #000,0 3px 0 #7b1e12;animation:bonkt .3s .55s both}
+@keyframes bonk{from{transform:scale(.05) rotate(-900deg)}to{transform:scale(1) rotate(0)}}
+@keyframes bonkt{from{transform:scale(2.5);opacity:0}to{transform:scale(1);opacity:1}}
+.quake #fx,body.quake main{animation:quake .5s .55s linear}
+@keyframes quake{0%,100%{translate:0}20%{translate:-14px 8px}40%{translate:12px -9px}60%{translate:-9px -6px}80%{translate:7px 5px}}
+@media(prefers-reduced-motion:reduce){#bonk span,#bonk b,.quake #fx,body.quake main{animation:none}}
 .desc{margin:14px 0;font-size:17px;line-height:1.6;overflow-wrap:break-word}
 .desc p{margin:0 0 .8em;white-space:pre-wrap}
 .dc{white-space:nowrap;color:var(--acc)}
@@ -406,6 +416,12 @@ fx.addEventListener('click',e=>{e.stopPropagation();fxSkip?fxSkip():fx.close()})
 fx.addEventListener('close',()=>{if(fx.open)return;fxRun++;fxTimers.forEach(clearTimeout);fxSkip=null});
 
 
+// easter egg: un d20 secco; se esce 13, il dado arriva dritto in faccia
+function egg(){const v=die(20),hit=()=>{const d=document.createElement('div');d.id='bonk';d.innerHTML='<span>🎲</span><b>BONK! È uscito 13</b>';
+(fx.open?fx:document.body).append(d);document.body.classList.add('quake');navigator.vibrate?.([120,60,200]);setTimeout(()=>{d.remove();document.body.classList.remove('quake')},2200)};
+if(!OPT.anim){toast('D20: '+v);if(v==13)hit();return}
+showDice({title:'Se esce 13...',dice:[{s:20,v}],base:v,parts:[],total:v,crit:v==20?1:v==1?-1:0});
+if(v==13){const run=fxRun;setTimeout(()=>{if(run==fxRun&&fx.open)hit()},1900)}}
 const inp=(k,l,type='text')=>`<label>${l}<input data-f="${k}" type="${type}" value="${esc(S.f[k])}"></label>`;
 const area=(k,l)=>`<label>${l}<textarea data-f="${k}">${esc(S.f[k])}</textarea></label>`;
 const box=(t,c)=>`<section><h2>${t}</h2>${c}</section>`;
@@ -580,7 +596,7 @@ for(const s of[...(a?.s||[]),...(b?.s||[])])if(!gone.has(s.i))m.set(s.i,s);
 out[id]={mt:top.mt,title:top.title,paper:top.paper,s:[...m.values()].sort((p,q)=>p.i<q.i?-1:1),x}}return out};
 })();
 const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas><small>Menu rapido: tieni ferma la punta sul foglio per mezzo secondo.</small></section>`;
-const BUILDV='1798044265';
+const BUILDV='1798046461';
 // ---------- Enciclopedia ----------
 // Il catalogo è già nell'app; regole, glossario e mostri arrivano da enc.js, caricato a parte.
 let encLoad=null,encOpen=new Set,encQuery='',encCache=null;
@@ -627,7 +643,8 @@ return m?`<p><strong>${esc(m[1])}${/^(CA|PF|Velocità|Sensi|Lingue|GS|Abilità|I
 const VIEWS={
 Scheda:page1,Storia:page2,Incantesimi:page3,Imp:pageImp,Appunti:pageNotes,Enciclopedia:pageEnc,
 Dati:()=>optBox()+syncBox()+box('Personaggi',`<div class="row"><button data-a="new">Nuovo personaggio</button><button data-a="silas">Aggiungi una copia di Silas dal PDF</button><button data-a="reset">Elimina il personaggio aperto</button></div>`)
-+box('Salva o trasferisci la scheda',`<p>Copia di riserva della scheda aperta: copia il testo e conservalo, oppure importane uno.</p><textarea id="json">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Copia</button><button data-a="import">Importa dal riquadro</button></div>`)};
++box('Salva o trasferisci la scheda',`<p>Copia di riserva della scheda aperta: copia il testo e conservalo, oppure importane uno.</p><textarea id="json">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Copia</button><button data-a="import">Importa dal riquadro</button></div>`)
++`<div class="egg"><button type="button" data-a="egg">🎲 Se esce 13 ti devo tirare fortissimo il dado</button></div>`};
 
 function render(){
 if(tab=='Imp'&&!hasImp())tab='Scheda';
@@ -690,7 +707,8 @@ if(!$('dlg').open)$('dlg').showModal()}
 
 $('dlg').addEventListener('close',()=>{trail=[]});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const{a,n,k}=t.dataset,i=+t.dataset.i,b=+t.dataset.b,x=k&&S[k][i];
-if(a=='ref'){e.preventDefault();trail.push(here);return showRef(refs[+t.dataset.r])}
+if(a=='egg')return egg();
+else if(a=='ref'){e.preventDefault();trail.push(here);return showRef(refs[+t.dataset.r])}
 else if(a=='enc'){trail=[];return showRef(encRef(+t.dataset.c,+t.dataset.g,i))}
 else if(a=='back'){const f=trail.pop();return f&&f()}
 else if(a=='tab'){tab=n;popClose()}
@@ -853,7 +871,7 @@ g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shado
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 setTimeout(()=>loadEnc().catch(()=>{}),600);
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798044265';
+const BUILD='1798046461';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
