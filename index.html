@@ -213,7 +213,7 @@ treasure:'Denaro: 750 ma (500 + 1d10×25; tiro effettuato: 10).\nOggetti: lanter
 for(const k of ['ts_sag','ts_car','Arcano','Inganno','Intuizione','Percezione','Religione'])S.prof[k]=1;
 S.slots={4:2};
 S.spells=[sp(0,'Deflagrazione occulta',{dmg:'1d10+4'}),sp(0,'Prestidigitazione'),sp(0,'Illusione minore'),sp(0,'Guida',{tag:'Chierico'}),sp(0,'Fiamma sacra',{tag:'Chierico',dmg:'2d8'}),
-...[['Scudo',{tag:'segnato in rosso sulla scheda'}],['Armatura di Agathys'],['Mani brucianti'],['Individuazione del bene e del male'],['Benedizione',{tag:'Iniziato alla magia'}]].map(([n,o])=>sp(1,n,o)),
+...[['Scudo'],['Armatura di Agathys'],['Mani brucianti'],['Individuazione del bene e del male'],['Benedizione',{tag:'Iniziato alla magia'}]].map(([n,o])=>sp(1,n,o)),
 ...['Invisibilità','Suggestione','Passo velato','Raggio rovente','Allucinazione di forza'].map(n=>sp(2,n)),
 ...['Fame di Hadar','Controincantesimo','Trama ipnotica','Palla di fuoco','Creare cibo e acqua'].map(n=>sp(3,n)),
 sp(4,'Porta dimensionale'),sp(4,'Allucinazione mortale',{tag:'Assassino fantasmatico'})];
@@ -233,7 +233,7 @@ if(!DB||!DB.list||!DB.list.length){DB={list:[],cur:0};try{const x=JSON.parse(loc
 // incantesimi fuori dall'SRD: dati di gioco e riassunto scritto per questa app
 const EXTRA=[{name:'Armatura di Agathys',level:1,school:'Abiurazione',classes:'warlock',time:'azione bonus',range:'incantatore',comp:'V, S, M (un frammento di vetro blu)',dur:'1 ora',dmg:'',desc:'Riassunto non ufficiale.\n\nOttieni 5 punti ferita temporanei. Finché l\'incantesimo dura, chi ti colpisce con un attacco in mischia subisce 5 danni da freddo. Termina prima se non hai più punti ferita temporanei.\n\nCon uno slot di livello superiore, punti ferita temporanei e danni aumentano di 5 per ogni livello sopra il 1º (con uno slot di 4º: 20 e 20).'},{name:'Fame di Hadar',level:3,school:'Evocazione',classes:'warlock',time:'azione',range:'45 metri',comp:'V, S, M',dur:'concentrazione, fino a 1 minuto',dmg:'2d6',desc:'Riassunto non ufficiale.\n\nCrea una sfera di raggio 6 metri, centrata su un punto entro gittata. L\'area è oscura ed è terreno difficile; chi è dentro è accecato.\n\nInizio del turno nella sfera: 2d6 danni da freddo.\nFine del turno nella sfera: tiro salvezza su Destrezza; se fallisce, 2d6 danni da acido.'}];
 CATALOG.spells.push(...EXTRA);
-const fix=c=>{if(c.f&&c.f.imphp==null)c.f.imphp=21;for(const x of c.spells||[]){const e=EXTRA.find(y=>y.name==x.name);if(e&&/^Non presente nell/.test(x.desc||''))Object.assign(x,e)}return c};
+const fix=c=>{if(c.f&&c.f.imphp==null)c.f.imphp=21;for(const x of c.spells||[]){if(x.tag=='segnato in rosso sulla scheda')delete x.tag;const e=EXTRA.find(y=>y.name==x.name);if(e&&/^Non presente nell/.test(x.desc||''))Object.assign(x,e)}return c};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const sig=c=>JSON.stringify({...c,id:0,mt:0},(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
 const sigs={};
@@ -573,7 +573,7 @@ save();
 syncNow();
 
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798033033';
+const BUILD='1798033641';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
