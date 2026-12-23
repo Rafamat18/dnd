@@ -477,7 +477,7 @@ const atk=`<div class="atk"><small>Nome</small><small>Bonus</small><small>Danni 
 const mid=`<div class="trio"><div class="shield">${nin('ac','Classe Armatura')}Classe Armatura</div><div><button data-a="d20" data-n="Iniziativa" data-b="${mod('des')+num('initbonus')}">${sg(mod('des')+num('initbonus'))}</button>Iniziativa</div><div><input data-f="speed" value="${esc(S.f.speed)}" aria-label="Velocità">Velocità</div></div>
 ${fr('Punti ferita attuali',`<label>Massimo${nin('hpmax','Punti ferita massimi')}</label>${nin('hp','Punti ferita attuali','big')}<div class="row" style="flex-wrap:nowrap;margin-top:6px"><input id="delta" type="number" min="0" placeholder="Valore" aria-label="Danni o cure"><button data-a="hurt">Danni</button><button data-a="heal">Cura</button></div>`)}
 ${fr('Punti ferita temporanei',nin('temp','Punti ferita temporanei','big'))}
-<div class="duo">${fr('Dadi vita',`<label>Dado<input data-f="hddie" value="${esc(S.f.hddie)}"></label><div style="margin:4px 0">Rimasti ${num('level')-num('hdspent')} / ${num('level')}</div><button data-a="hd">Spendi</button>`)}${fr('TS contro morte',[['s','Successi'],['f','Fallimenti']].map(([k,l])=>`<div style="margin-bottom:6px"><small>${l}</small><div class="row">${[1,2,3].map(i=>`<button class="dot ${S.death[k]>=i?'on':''}" data-a="death" data-n="${k}" data-b="${i}" aria-label="${l} ${i}"></button>`).join('')}</div></div>`).join(''))}</div>
+<div class="duo">${fr('Dadi vita',`<label>Dado<input data-f="hddie" value="${esc(S.f.hddie)}"></label><div style="margin:4px 0">Rimasti ${num('level')-num('hdspent')} / ${num('level')}</div><button data-a="hd">Spendi</button>`)}${fr('TS contro morte',[['s','Successi'],['f','Fallimenti']].map(([k,l])=>`<div style="margin-bottom:6px"><small>${l}</small><div class="row">${[1,2,3].map(i=>`<button class="dot ${S.death[k]>=i?'on':''}" data-a="death" data-n="${k}" data-b="${i}" aria-label="${l} ${i}"></button>`).join('')}</div></div>`).join('')+'<button type="button" data-a="deathroll" style="margin-top:4px">🎲 Tira d20</button>')}</div>
 <div class="row"><button data-a="short">Riposo breve</button><button data-a="long">Riposo lungo</button></div>
 ${fr('Attacchi e incantesimi',atk+ta('atknotes','Note sugli attacchi',4)+addb('weapons','Arma')+`<div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="expr" placeholder="Tiro libero, es. 2d6+3"><button data-a="free">Tira</button></div>`)}
 ${fr('Equipaggiamento',`<div class="coins"><div>${[['mr','MR'],['ma','MA'],['me','ME'],['mo','MO'],['mp','MP']].map(([k,l])=>`<label>${l}${nin(k,l)}</label>`).join('')}</div><div style="min-width:0">${S.items.map((x,i)=>entry('items',x,i,'× '+(x.qty??1),`<button data-a="qty" data-k="items" data-i="${i}" data-b="-1" aria-label="Uno in meno">−</button><button data-a="qty" data-k="items" data-i="${i}" data-b="1" aria-label="Uno in più">+</button>`)).join('')}${ta('equiptext','Note equipaggiamento',5)}</div></div>`+addb('items','Oggetto'))}`;
@@ -610,7 +610,7 @@ for(const s of[...(a?.s||[]),...(b?.s||[])])if(!gone.has(s.i))m.set(s.i,s);
 out[id]={mt:top.mt,title:top.title,paper:top.paper,s:[...m.values()].sort((p,q)=>p.i<q.i?-1:1),x}}return out};
 })();
 const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas><small>Menu rapido: tieni ferma la punta sul foglio per mezzo secondo.</small></section>`;
-const BUILDV='1798048739';
+const BUILDV='1798049476';
 // ---------- Enciclopedia ----------
 // Il catalogo è già nell'app; regole, glossario e mostri arrivano da enc.js, caricato a parte.
 let encLoad=null,encOpen=new Set,encQuery='',encCache=null;
@@ -674,6 +674,18 @@ dis('Prono',attack);dis('Accecato',attack);dis('Trattenuto',attack||save=='des')
 dis('Incapacitato',init);if(has('Invisibile')&&(attack||init))out.adv.push('Invisibile');
 if(save=='for'||save=='des'){const f=['Paralizzato','Pietrificato','Privo di sensi','Stordito'].find(has);if(f)out.fail=f}
 out.pen=exh()*2;return out}
+// TS contro morte: 1d20 senza caratteristica, 10 o più è un successo; 20 = 1 PF, 1 = due fallimenti
+function deathSave(){if(num('hp')>0)return toast('Si tira solo a 0 punti ferita');if(S.death.s>=3)return toast('Sei già stabile');if(S.death.f>=3)return toast('Tre fallimenti: il personaggio è morto');
+const a=die(20),b=die(20),r=mode>0?Math.max(a,b):mode<0?Math.min(a,b):a,pen=exh()*2,tot=r-pen;let esito;
+if(r==20){S.f.hp=1;S.death={s:0,f:0};esito='20 naturale: recuperi 1 punto ferita'}
+else if(r==1){S.death.f=Math.min(3,S.death.f+2);esito='1 naturale: due fallimenti'}
+else if(tot>=10){S.death.s++;esito='Successo'}else{S.death.f++;esito='Fallimento'}
+if(S.death.f>=3)esito+=' · tre fallimenti: sei morto';else if(S.death.s>=3)esito+=' · tre successi: sei stabile';
+const msg=`TS contro morte: ${r}${mode?` [${a}, ${b}]`:''}${pen?` −${pen} = ${tot}`:''} · ${esito}`;logRoll(msg);save();render();
+if(!OPT.anim)return toast(msg);
+const dice=mode?[{s:20,v:a},{s:20,v:b,off:true}]:[{s:20,v:a}];if(mode){dice[0].off=a!=r;dice[1].off=a==r}
+showDice({title:'Tiro salvezza contro morte',sub:'CD 10',dice,base:r,parts:pen?[{l:'Indebolimento',v:-pen}]:[],total:tot,crit:r==20?1:r==1?-1:0});
+const run=fxRun;setTimeout(()=>{if(run==fxRun&&fx.open)fx.querySelector('.fxc').textContent=esito},1500+(pen?600:0))}
 function slotChoices(x){const lv=+x.level||0;return Object.keys(S.slots).map(Number).filter(l=>l>=lv&&(S.slots[l]||0)>(S.used[l]||0)).sort((a,b)=>a-b)}
 const freeFeat=x=>x.tag=='Iniziato alla magia'&&S.feats.find(f=>f.name=='Iniziato alla magia'&&+f.uses>(f.spent||0));
 const isConc=x=>/^concentrazione/i.test(x.dur||'');
@@ -812,6 +824,7 @@ else if(a=='mode')mode=mode==0?1:mode==1?-1:0;
 else if(a=='prof')S.prof[n]=((S.prof[n]||0)+1)%(n.startsWith('ts_')?2:3);
 else if(a=='use')x.spent=((x.spent||0)+1)%(+x.uses+1);
 else if(a=='slot')S.used[n]=S.used[n]==b?b-1:b;
+else if(a=='deathroll')return deathSave();
 else if(a=='death')S.death[n]=S.death[n]==b?b-1:b;
 else if(a=='hurt'||a=='heal'){let v=Math.max(0,+$('delta').value||0);if(a=='heal'){if(v>0){if(num('hp')==0)S.death={s:0,f:0};S.f.hp=Math.min(num('hpmax'),num('hp')+v)}}else{const ab=Math.min(v,num('temp'));S.f.temp=num('temp')-ab;S.f.hp=Math.max(0,num('hp')-(v-ab));if(v>0&&S.f.conc)setTimeout(()=>{damaged(v)})}}
 else if(a=='hd'){const d=parseInt(String(S.f.hddie||'').replace(/\D/g,''));if(!d)return toast('Indica prima il dado vita, es. d8');if(num('hdspent')>=num('level'))return toast('Dadi vita esauriti');const r=die(d),h=Math.max(1,r+mod('cos'));S.f.hdspent=num('hdspent')+1;S.f.hp=Math.min(num('hpmax'),num('hp')+h);if(OPT.anim)showDice({title:'Dado vita: punti ferita recuperati',dice:[{s:d,v:r}],base:r,parts:mod('cos')?[{l:'Costituzione',v:mod('cos')},...(r+mod('cos')<1?[{l:'Minimo 1',v:h-r-mod('cos')}]:[])]:[],total:h,crit:0});else toast(`Dado vita: ${r} ${sg(mod('cos'))} → recuperi ${h} PF`)}
@@ -952,7 +965,7 @@ g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shado
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 setTimeout(()=>loadEnc().catch(()=>{}),600);
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798048739';
+const BUILD='1798049476';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
