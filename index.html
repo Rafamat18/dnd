@@ -128,13 +128,17 @@ return S}
 let DB,S,tab='Scheda',mode=0;
 try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!DB||!DB.list||!DB.list.length){DB={list:[],cur:0};try{const x=JSON.parse(localStorage.getItem(OLD));if(x&&x.f&&(x.f.name||x.spells.length||x.items.length))DB.list.push(x)}catch(e){}DB.list.push(silas());DB.cur=DB.list.length-1}
+// incantesimi fuori dall'SRD: dati di gioco e riassunto scritto per questa app
+const EXTRA=[{name:'Fame di Hadar',level:3,school:'Evocazione',classes:'warlock',time:'azione',range:'45 metri',comp:'V, S, M',dur:'concentrazione, fino a 1 minuto',dmg:'2d6',desc:'Riassunto non ufficiale.\n\nCrea una sfera di raggio 6 metri, centrata su un punto entro gittata. L\'area è oscura ed è terreno difficile; chi è dentro è accecato.\n\nInizio del turno nella sfera: 2d6 danni da freddo.\nFine del turno nella sfera: tiro salvezza su Destrezza; se fallisce, 2d6 danni da acido.'}];
+CATALOG.spells.push(...EXTRA);
+const fix=c=>{for(const x of c.spells||[]){const e=EXTRA.find(y=>y.name==x.name);if(e&&/^Non presente nell/.test(x.desc||''))Object.assign(x,e)}return c};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const sig=c=>JSON.stringify({...c,id:0,mt:0});
 const sigs={};
 DB.deleted=DB.deleted||{};
 for(const c of DB.list){if(c.id)continue;const pristine=c.f.name=='Silas Sottovoce'&&sig(Object.assign(blank(),c))==sig(silas());
 c.id=c.f.name=='Silas Sottovoce'&&!DB.list.some(x=>x.id=='silas')?'silas':newId();c.mt=pristine?0:1}
-const load=i=>{DB.cur=i;S=DB.list[i]=Object.assign(blank(),DB.list[i]);if(!S.id){S.id=newId();S.mt=Date.now()}if(!(S.id in sigs)||sigs[S.id].mt!=S.mt)sigs[S.id]={mt:S.mt||0,s:sig(S)}};
+const load=i=>{DB.cur=i;S=DB.list[i]=fix(Object.assign(blank(),DB.list[i]));if(!S.id){S.id=newId();S.mt=Date.now()}if(!(S.id in sigs)||sigs[S.id].mt!=S.mt)sigs[S.id]={mt:S.mt||0,s:sig(S)}};
 load(Math.min(DB.cur,DB.list.length-1));
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -282,7 +286,7 @@ if(!r.ok)throw new Error('GitHub ha risposto '+r.status);return r.json()}
 const payload=()=>({app:'dnd',v:1,list:DB.list.filter(c=>c.mt>0||c.id=='silas'),deleted:DB.deleted});
 function merge(remote){const del={...DB.deleted};for(const[k,v]of Object.entries(remote.deleted||{}))del[k]=Math.max(v,del[k]||0);
 const map=new Map(DB.list.map(c=>[c.id,c])),extra=[];
-for(const r of remote.list||[]){const l=map.get(r.id);
+for(const r of (remote.list||[]).map(fix)){const l=map.get(r.id);
 if(!l)map.set(r.id,r);
 else if(r.mt>=l.mt){map.set(r.id,r);if(l.mt==1&&sig(r)!=sig(l))extra.push({...l,id:newId(),mt:Date.now(),f:{...l.f,name:(l.f.name||'Senza nome')+' (copia)'}})}}
 let list=[...map.values(),...extra].filter(c=>!(c.id in del&&del[c.id]>=c.mt));
