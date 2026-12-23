@@ -294,8 +294,8 @@ const load=i=>{DB.cur=i;S=DB.list[i]=fix(Object.assign(blank(),DB.list[i]));if(!
 load(Math.min(DB.cur,DB.list.length-1));
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const save=fromSync=>{DB.list[DB.cur]=S;const o=sigs[S.id],now=sig(S);
-if(o&&o.s!=now){S.mt=Date.now();if(!fromSync)schedule()}sigs[S.id]={mt:S.mt||0,s:now};
+const save=fromSync=>{DB.list[DB.cur]=S;const o=sigs[S.id];let now=sig(S);
+if(o&&o.s!=now){stamp(JSON.parse(o.s),S);now=sig(S);S.mt=Date.now();if(!fromSync)schedule()}sigs[S.id]={mt:S.mt||0,s:now};
 try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('Salvataggio non riuscito: esporta la scheda')}};
 const num=k=>+S.f[k]||0;
 const mod=a=>Math.floor((num(a)-10)/2);
@@ -672,17 +672,20 @@ if(r.status==401)throw new Error('Codice di accesso non valido o scaduto');
 if(r.status==403||r.status==404)throw new Error('Il codice non ha il permesso "gist", o il gist non esiste più');
 if(!r.ok)throw new Error('GitHub ha risposto '+r.status);return r.json()}
 const payload=()=>({app:'dnd',v:1,list:DB.list.filter(c=>c.mt>0||c.id=='silas'),deleted:DB.deleted,notes:notesMerge(null,DB.deleted)});
-// unione voce per voce: parte dall'ultima versione sincronizzata (base) e tiene le modifiche di entrambi i dispositivi
-const BKEY='dnd-base';let BASE={};try{BASE=JSON.parse(localStorage.getItem(BKEY))||{}}catch(e){}
+// unione voce per voce. Ogni modifica segna la sua ora in c.t: vince la più recente, voce per voce.
+// Non serve sapere cosa ha visto l'altro dispositivo: anche un salvataggio sovrascritto torna al controllo dopo.
+const MAPS=['f','prof','slots','used','death'],LISTS=['spells','weapons','items','features','traits','feats'];
+const byName=a=>{const m=new Map,c={};for(const x of a||[]){const n=String(x.name).toLowerCase();c[n]=(c[n]||0)+1;m.set(n+'#'+c[n],x)}return m};
 const same=(a,b)=>a===undefined||b===undefined?a===b:sig({v:a})==sig({v:b});
-function pick(b,l,r,newer){if(same(l,r))return l;if(b){if(same(l,b.v))return r;if(same(r,b.v))return l}if(l===undefined)return r;if(r===undefined)return l;return newer?r:l}
-function mergeChar(base,l,r){const newer=r.mt>=l.mt,out={...(newer?l:r),...(newer?r:l)};
-for(const k of['f','prof','slots','used','death']){const o={};for(const n of new Set([...Object.keys(l[k]||{}),...Object.keys(r[k]||{})])){const v=pick(base&&{v:base[k]?.[n]},l[k]?.[n],r[k]?.[n],newer);if(v!==undefined)o[n]=v}out[k]=o}
-for(const k of['spells','weapons','items','features','traits','feats']){const map=a=>{const m=new Map,c={};for(const x of a||[]){const n=String(x.name).toLowerCase();c[n]=(c[n]||0)+1;m.set(n+'#'+c[n],x)}return m};
-const L=map(l[k]),R=map(r[k]),B=base&&map(base[k]),o=[];
-for(const n of new Set([...(newer?R:L).keys(),...(newer?L:R).keys()])){let x=L.get(n),y=R.get(n),v;
-// tolta da una parte e modificata dall'altra: resta quella modificata
-if(B&&B.has(n)&&(!x||!y)){const z=x||y;v=same(z,B.get(n))?undefined:z}else v=pick(B&&{v:B.get(n)},x,y,newer);if(v!==undefined)o.push(v)}out[k]=o}
+function stamp(old,c){const now=Date.now(),t={...(c.t||{})};
+for(const k of MAPS)for(const n of new Set([...Object.keys(old[k]||{}),...Object.keys(c[k]||{})]))if(!same(old[k]?.[n],c[k]?.[n]))t[k+'.'+n]=now;
+for(const k of LISTS){const O=byName(old[k]),N=byName(c[k]);for(const n of new Set([...O.keys(),...N.keys()]))if(!same(O.get(n),N.get(n)))t[k+':'+n]=now}c.t=t}
+function mergeChar(l,r){const newer=r.mt>=l.mt,out={...(newer?l:r),...(newer?r:l)},tl=l.t||{},tr=r.t||{},t={...tl};
+for(const[k,v]of Object.entries(tr))t[k]=Math.max(v,t[k]||0);
+const choose=(key,x,y)=>{const a=tl[key]||0,b=tr[key]||0;if(a!=b)return a>b?x:y;if(x===undefined)return y;if(y===undefined)return x;return newer?y:x};
+for(const k of MAPS){const o={};for(const n of new Set([...Object.keys(l[k]||{}),...Object.keys(r[k]||{})])){const v=choose(k+'.'+n,l[k]?.[n],r[k]?.[n]);if(v!==undefined)o[n]=v}out[k]=o}
+for(const k of LISTS){const L=byName(l[k]),R=byName(r[k]),o=[];for(const n of new Set([...(newer?R:L).keys(),...(newer?L:R).keys()])){const v=choose(k+':'+n,L.get(n),R.get(n));if(v!==undefined)o.push(v)}out[k]=o}
+if(Object.keys(t).length)out.t=Object.fromEntries(Object.entries(t).sort());
 out.mt=Math.max(l.mt,r.mt);if(sig(out)!=sig(r)&&sig(out)!=sig(l))out.mt=Date.now();return out}
 function merge(remote){const del={...DB.deleted};for(const[k,v]of Object.entries(remote.deleted||{}))del[k]=Math.max(v,del[k]||0);
 const map=new Map(DB.list.map(c=>[c.id,c])),extra=[];
@@ -690,13 +693,13 @@ for(const r of (remote.list||[]).map(fix)){const l=map.get(r.id);
 if(!l)map.set(r.id,r);
 else if(!l.mt)map.set(r.id,r);
 else if(!r.mt)continue;
-else if(l.mt==1&&!BASE[r.id]){if(r.mt>=l.mt){map.set(r.id,r);if(sig(r)!=sig(l))extra.push({...l,id:newId(),mt:Date.now(),f:{...l.f,name:(l.f.name||'Senza nome')+' (copia)'}})}}
-else map.set(r.id,mergeChar(BASE[r.id]&&fix(BASE[r.id]),fix(Object.assign(blank(),l)),r))}
+else if(l.mt==1&&!l.t&&!r.t){if(r.mt>=l.mt){map.set(r.id,r);if(sig(r)!=sig(l))extra.push({...l,id:newId(),mt:Date.now(),f:{...l.f,name:(l.f.name||'Senza nome')+' (copia)'}})}}
+else map.set(r.id,mergeChar(fix(Object.assign(blank(),l)),fix(Object.assign(blank(),r))))}
 let list=[...map.values(),...extra].filter(c=>!(c.id in del&&del[c.id]>=c.mt));
 if(list.some(c=>c.mt>0||c.id=='silas'))list=list.filter(c=>c.mt>0||c.id=='silas');
 if(!list.length)list=[Object.assign(blank(),{id:newId(),mt:0})];
 const cur=DB.list[DB.cur].id,before=JSON.stringify([DB.list,DB.notes]);DB.notes=notesMerge(remote.notes,del);
-DB.deleted=del;DB.list=list;const i=list.findIndex(c=>c.id==cur);load(i<0?0:i);
+DB.deleted=del;DB.list=list;for(const k in sigs)delete sigs[k];const i=list.findIndex(c=>c.id==cur);load(i<0?0:i);
 return JSON.stringify([DB.list,DB.notes])!=before}
 function refresh(){if(tab=='Appunti'){stale=false;return notesRefresh()}const a=document.activeElement;if($('dlg').open||a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){stale=true;return}stale=false;render()}
 async function syncNow(){if(!SY.token)return;if(syncing){again=true;return}syncing=true;
@@ -708,7 +711,6 @@ if(f){const text=f.truncated?await(await fetch(f.raw_url,{cache:'no-store'})).te
 const changed=merge(remote);save(true);
 const out=JSON.stringify(payload());
 if(!f||out!=JSON.stringify({app:'dnd',v:1,list:remote.list,deleted:remote.deleted,notes:remote.notes}))await gh('/gists/'+SY.gist,{method:'PATCH',body:JSON.stringify({files:{[FILE]:{content:out}}})});
-BASE=Object.fromEntries(JSON.parse(out).list.map(c=>[c.id,c]));try{localStorage.setItem(BKEY,JSON.stringify(BASE))}catch(e){}
 SY.last=Date.now();SY.err='';syncLabel();if(changed||tab=='Dati')refresh()}
 catch(e){SY.err=e.message=='Failed to fetch'?'GitHub non raggiungibile da qui':e.message;if(SY.err!=lastErr)toast('Sincronizzazione: '+SY.err);lastErr=SY.err;syncLabel();if(tab=='Dati')refresh()}
 finally{saveSY();syncing=false;if(again){again=false;schedule()}}}
@@ -754,7 +756,7 @@ g.clearRect(0,0,w,h);for(const f of F){f.y=(f.y-f.v+1)%1;const x=f.x*w+Math.sin(
 g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=9;
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798039590';
+const BUILD='1798039671';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
