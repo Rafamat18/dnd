@@ -476,7 +476,8 @@ ${fr('Note',ta('impnote','Note sull\'imp',4))}
 var drawing=false;
 (()=>{
 const W=1000,H=1400,INK=['#23180f','#b3261e','#1f57b5','#1d7a43','#7b2fbf','#ffd60a'],NAMES=['Nero','Rosso','Blu','Verde','Viola','Evidenziatore'],PAPER=['Righe','Quadretti','Bianco'];
-let cur=localStorage.getItem('dnd-page')||'',tool='pen',color=0,size=3,undo=[],live=null,pid=null,armed=0,cv,g,base,bg;
+let cur=localStorage.getItem('dnd-page')||'',tool='pen',color=0,size=3,undo=[],live=null,pid=null,armed=0,cv,g,base,bg,sm;
+const r1=v=>Math.round(v*10)/10;
 const uid=()=>Date.now().toString(36).padStart(9,'0')+Math.random().toString(36).slice(2,6);
 const notes=()=>DB.notes||(DB.notes={});
 const ids=()=>Object.keys(notes()).sort();
@@ -498,15 +499,19 @@ else{let ax=p[0],ay=p[1];for(let i=3;i<p.length;i+=3){const last=i+3>=p.length,m
 c.lineWidth=s.w*(.55+p[i+2]/7);c.beginPath();c.moveTo(ax,ay);c.quadraticCurveTo(p[i],p[i+1],mx,my);c.stroke();ax=mx;ay=my}}c.restore()}
 function redraw(){if(!cv)return;const k=cv.width/W;bg.setTransform(k,0,0,k,0,0);paper(bg,page().paper);for(const s of page().s)stroke(bg,s);show()}
 function show(){g.setTransform(1,0,0,1,0,0);g.drawImage(base,0,0);if(live){const k=cv.width/W;g.setTransform(k,0,0,k,0,0);stroke(g,live)}}
-const at=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*W/r.width),Math.round((e.clientY-r.top)*H/r.height),e.pointerType=='pen'?Math.min(9,Math.round(e.pressure*9)):4]};
+const at=e=>{const r=cv.getBoundingClientRect();return[r1((e.clientX-r.left)*W/r.width),r1((e.clientY-r.top)*H/r.height),e.pointerType=='pen'?r1(Math.min(9,e.pressure*9)):4]};
+// filtro contro il tremolio: ogni punto segue la penna senza scattare, la pressione ancora più dolcemente
+const smooth=p=>(sm=[sm[0]+(p[0]-sm[0])*.45,sm[1]+(p[1]-sm[1])*.45,sm[2]+(p[2]-sm[2])*.2]).map(r1);
 function erase([x,y]){const n=notes()[cur];if(!n)return;const hit=n.s.filter(s=>{const R=14+s.w*(s.c==5?3.5:1),p=s.p;for(let i=0;i<p.length;i+=3){const j=Math.min(i+3,p.length-3),dx=p[j]-p[i],dy=p[j+1]-p[i+1],t=Math.max(0,Math.min(1,((x-p[i])*dx+(y-p[i+1])*dy)/(dx*dx+dy*dy||1)));if(Math.hypot(x-p[i]-t*dx,y-p[i+1]-t*dy)<R)return true}return false});
 if(!hit.length)return;n.s=n.s.filter(s=>!hit.includes(s));n.x.push(...hit.map(s=>s.i));live.gone.push(...hit);redraw()}
 function down(e){if(drawing||e.button>0||(e.pointerType=='touch'&&!fingerOn()))return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}drawing=true;pid=e.pointerId;document.activeElement?.blur?.();
-const p=at(e);if(tool=='eraser'){live={c:0,w:0,p:[-99,-99,0],gone:[]};erase(p)}else{live={i:uid(),c:color,w:size,p};show()}}
+const p=at(e);if(tool=='eraser'){live={c:0,w:0,p:[-99,-99,0],gone:[]};erase(p)}else{sm=[...p];live={i:uid(),c:color,w:size,p};show()}}
 function move(e){if(!drawing||e.pointerId!=pid)return;e.preventDefault();const list=e.getCoalescedEvents?.();for(const ev of list&&list.length?list:[e]){const p=at(ev);
-if(tool=='eraser')erase(p);else{const q=live.p,n=q.length;if(Math.hypot(p[0]-q[n-3],p[1]-q[n-2])>=2)q.push(...p)}}if(tool!='eraser')show()}
+if(tool=='eraser')erase(p);else{const f=smooth(p),q=live.p,n=q.length;if(Math.hypot(f[0]-q[n-3],f[1]-q[n-2])>=1.2)q.push(...f)}}if(tool!='eraser')show()}
 function up(e){if(!drawing||e.pointerId!=pid)return;drawing=false;const s=live;live=null;
 if(tool=='eraser'){if(s.gone.length){undo.push({page:cur,back:s.gone});touched()}return}
+// il filtro resta un filo indietro: il tratto finisce dove si è alzata la penna
+if(e.type=='pointerup'){const p=at(e),q=s.p,n=q.length;if(Math.hypot(p[0]-q[n-3],p[1]-q[n-2])>=1.2)q.push(p[0],p[1],r1(sm[2]))}
 own().s.push(s);undo.push({page:cur,add:s.i});stroke(bg,s);show();touched();bar()}
 function back(){let a;while((a=undo.pop())&&!notes()[a.page]);if(!a)return toast('Niente da annullare');cur=a.page;remember();const n=notes()[cur];
 if(a.add){n.s=n.s.filter(s=>s.i!=a.add);n.x.push(a.add)}else for(const s of a.back){const i=uid();n.s.push({...s,i});for(const u of undo)if(u.add==s.i)u.add=i}touched();bar();redraw()}
@@ -696,7 +701,7 @@ g.clearRect(0,0,w,h);for(const f of F){f.y=(f.y-f.v+1)%1;const x=f.x*w+Math.sin(
 g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=9;
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798035196';
+const BUILD='1798035428';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
