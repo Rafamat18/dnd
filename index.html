@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scheda D&amp;D 2024</title>
+<meta name="claude:search" content="Scheda del personaggio interattiva per D&amp;D 5e (2024) in italiano. Gestisce caratteristiche, punti ferita, incantesimi, inventario e privilegi, e tira i dadi.">
+<style>
+:root{--bg:#f4f0e8;--card:#fffdf9;--ink:#26211c;--mut:#73685c;--line:#d8cfc0;--acc:#8c2f1f;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#171513;--card:#211e1b;--ink:#eee7dc;--mut:#a89d8f;--line:#3b352f;--acc:#e0715c;--on:#1b1210}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding-bottom:70px}
+header{padding:10px 12px;max-width:1000px;margin:auto}
+nav{position:sticky;top:0;background:var(--bg);display:flex;gap:4px;overflow-x:auto;padding:6px 12px;z-index:2;justify-content:safe center;border-bottom:1px solid var(--line)}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer}
+button.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+input,textarea,select{font:inherit;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 8px}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--acc)}
+textarea{min-height:90px}
+main{max-width:1000px;margin:auto;padding:12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--acc);margin:0 0 10px}
+.g{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+label{display:block;font-size:12px;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:7px 0}
+.li .n{flex:1;cursor:pointer;min-width:0}
+.li small{display:block;color:var(--mut)}
+.abil{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:12px}
+.abil section{margin:0}
+.sk{display:flex;gap:8px;align-items:center;padding:3px 0}
+.sk span{flex:1}
+.dot{width:24px;height:24px;border-radius:50%;padding:0;font-size:12px;flex:none}
+.val{min-width:48px}
+dialog{width:min(640px,94vw);max-height:88vh;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px}
+dialog::backdrop{background:#0008}
+.desc{white-space:pre-wrap}
+#toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:5;width:max-content;max-width:94vw;text-align:center}
+</style>
+</head>
+<body>
+<header id="head"></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+const CATALOG={spells:[],feats:[],items:[]}; // qui andranno i testi dell'SRD
+const AB={for:'Forza',des:'Destrezza',cos:'Costituzione',int:'Intelligenza',sag:'Saggezza',car:'Carisma'};
+const SK={'Acrobazia':'des','Addestrare Animali':'sag','Arcano':'int','Atletica':'for','Furtività':'des','Indagare':'int','Inganno':'car','Intimidire':'car','Intrattenere':'car','Intuizione':'sag','Medicina':'sag','Natura':'int','Percezione':'sag','Persuasione':'car','Rapidità di Mano':'des','Religione':'int','Sopravvivenza':'sag','Storia':'int'};
+const blank=()=>({f:{level:1,for:10,des:10,cos:10,int:10,sag:10,car:10,ac:10,hp:8,hpmax:8,temp:0,hdspent:0,speed:'9 m',size:'Media',spab:'int'},prof:{},slots:{},used:{},death:{s:0,f:0},spells:[],weapons:[],items:[],features:[],traits:[],feats:[]});
+const KEY='scheda-dnd-2024';
+let S=blank(),tab='Scheda',mode=0;
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x)S=Object.assign(blank(),x)}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Salvataggio non riuscito: esporta la scheda')}};
+const num=k=>+S.f[k]||0;
+const mod=a=>Math.floor((num(a)-10)/2);
+const pb=()=>2+Math.floor((Math.min(20,Math.max(1,num('level')))-1)/4);
+const sg=n=>(n>=0?'+':'')+n;
+const bonus=(k,a)=>mod(a)+pb()*(S.prof[k]||0);
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',4000)}
+const die=n=>1+Math.floor(Math.random()*n);
+function d20(name,b){let a=die(20),c=die(20),r=a,extra='';if(mode){r=mode>0?Math.max(a,c):Math.min(a,c);extra=` [${a}, ${c}]`}toast(`${name}: ${r}${extra} ${sg(b)} = ${r+b}${r==20?' · 20 naturale!':r==1?' · 1 naturale':''}`)}
+function roll(expr){const re=/([+-]?)\s*(\d*)d(\d+)|([+-])\s*(\d+)/gi;let m,t=0,out=[];while(m=re.exec(expr)){if(m[3]){const s=m[1]=='-'?-1:1,r=[];for(let i=0;i<Math.min(+m[2]||1,100);i++)r.push(die(+m[3]));t+=s*r.reduce((x,y)=>x+y,0);out.push(`${m[1]}[${r.join(', ')}]`)}else{t+=+(m[4]+m[5]);out.push(m[4]+m[5])}}toast(out.length?`${expr}: ${out.join(' ')} = ${t}`:'Scrivi i dadi così: 1d8+3')}
+
+const inp=(k,l,type='text')=>`<label>${l}<input data-f="${k}" type="${type}" value="${esc(S.f[k])}"></label>`;
+const area=(k,l)=>`<label>${l}<textarea data-f="${k}">${esc(S.f[k])}</textarea></label>`;
+const box=(t,c)=>`<section><h2>${t}</h2>${c}</section>`;
+
+const FIELDS={
+spells:[['name','Nome'],['level','Livello (0 = trucchetto)','number'],['school','Scuola'],['time','Tempo di lancio'],['range','Gittata'],['comp','Componenti'],['dur','Durata'],['dmg','Dadi (es. 1d10)'],['desc','Descrizione','area']],
+weapons:[['name','Nome'],['atk','Bonus di attacco (es. 5) o CD'],['dmg','Danni (es. 1d8+3)'],['type','Tipo di danno'],['desc','Note e padronanza','area']],
+items:[['name','Nome'],['qty','Quantità','number'],['weight','Peso'],['desc','Descrizione','area']],
+features:[['name','Nome'],['source','Origine / livello'],['uses','Usi totali','number'],['desc','Descrizione','area']]};
+FIELDS.traits=FIELDS.feats=FIELDS.features;
+const TITLE={spells:'Trucchetti e incantesimi',weapons:'Armi e trucchetti offensivi',items:'Equipaggiamento',features:'Privilegi di classe',traits:'Tratti di specie',feats:'Talenti'};
+
+function list(k){
+const rows=S[k].map((x,i)=>({x,i})).sort((a,b)=>k=='spells'?(a.x.level-b.x.level)||a.x.name.localeCompare(b.x.name):0).map(({x,i})=>{
+let sub=k=='spells'?[x.level>0?'Livello '+x.level:'Trucchetto',x.time,x.range,x.comp,x.dur].filter(Boolean).join(' · '):k=='weapons'?[x.atk&&'Att. '+x.atk,x.dmg,x.type].filter(Boolean).join(' · '):k=='items'?`× ${x.qty||1}${x.weight?' · '+x.weight:''}`:x.source||'';
+let btn='';
+if(k=='weapons')btn=`<button data-a="atk" data-k="${k}" data-i="${i}">Colpisci</button><button data-a="dmg" data-k="${k}" data-i="${i}">Danni</button>`;
+if(+x.uses>0)btn=`<button data-a="use" data-k="${k}" data-i="${i}" title="Segna un uso">${(+x.uses)-(x.spent||0)}/${+x.uses}</button>`;
+return `<div class="li"><div class="n" data-a="open" data-k="${k}" data-i="${i}" tabindex="0" role="button"><b>${esc(x.name)}</b><small>${esc(sub)}</small></div>${btn}</div>`}).join('');
+return box(TITLE[k],rows+`<div class="row" style="margin-top:8px"><button data-a="add" data-k="${k}">+ Aggiungi</button></div>`)}
+
+const VIEWS={
+Scheda:()=>`<div class="abil">${Object.entries(AB).map(([a,n])=>box(n,`<div class="row"><input data-f="${a}" type="number" value="${esc(S.f[a])}" style="width:80px" aria-label="${n}"><button class="val" data-a="d20" data-n="Prova di ${n}" data-b="${mod(a)}">${sg(mod(a))}</button></div>`+[['ts_'+a,'Tiro salvezza'],...Object.keys(SK).filter(s=>SK[s]==a).map(s=>[s,s])].map(([k,l])=>`<div class="sk"><button class="dot ${S.prof[k]?'on':''}" data-a="prof" data-n="${k}" title="Competenza o maestria">${S.prof[k]==2?'★':S.prof[k]?'●':''}</button><span>${l}</span><button class="val" data-a="d20" data-n="${l} (${n})" data-b="${bonus(k,a)}">${sg(bonus(k,a))}</button></div>`).join(''))).join('')}</div>`
++box('Competenze nell\'equipaggiamento',`<div class="row">${['Armature leggere','Armature medie','Armature pesanti','Scudi'].map(n=>`<label class="row"><input type="checkbox" data-c="${n}" ${S.f[n]?'checked':''}>${n}</label>`).join('')}</div><div class="g">${area('armi','Armi')}${area('strumenti','Strumenti')}</div>`),
+Combattimento:()=>box('Punti ferita',`<div class="g">${inp('hp','PF attuali','number')}${inp('hpmax','PF massimi','number')}${inp('temp','PF temporanei','number')}<label>Danni o cure<input id="delta" type="number" min="0"></label></div><div class="row" style="margin-top:8px"><button data-a="hurt">Subisci danni</button><button data-a="heal">Cura</button></div>`)
++box('Dadi vita e tiri salvezza contro morte',`<div class="g">${inp('hddie','Dado vita (es. d8)')}${inp('hdspent','Dadi vita spesi','number')}</div><div class="row" style="margin-top:8px"><button data-a="hd">Spendi un dado vita</button><button data-a="short">Riposo breve</button><button data-a="long">Riposo lungo</button></div>`+[['s','Successi'],['f','Fallimenti']].map(([k,l])=>`<div class="row" style="margin-top:8px"><span style="width:90px">${l}</span>${[1,2,3].map(i=>`<button class="dot ${S.death[k]>=i?'on':''}" data-a="death" data-n="${k}" data-b="${i}" aria-label="${l} ${i}"></button>`).join('')}</div>`).join(''))
++list('weapons')+box('Tiro libero',`<div class="row"><input id="expr" placeholder="es. 2d6+3" style="flex:1;width:auto"><button data-a="free">Tira</button></div><div class="row" style="margin-top:8px">${[4,6,8,10,12,20,100].map(n=>`<button data-a="die" data-b="${n}">d${n}</button>`).join('')}</div>`),
+Incantesimi:()=>{const a=S.f.spab in AB?S.f.spab:'int';return box('Caratteristica da incantatore',`<div class="g"><label>Caratteristica<select data-f="spab">${Object.entries(AB).map(([k,n])=>`<option value="${k}" ${k==a?'selected':''}>${n}</option>`).join('')}</select></label><label>Modificatore<input readonly value="${sg(mod(a))}"></label><label>CD tiro salvezza<input readonly value="${8+pb()+mod(a)}"></label><label>Bonus di attacco<button data-a="d20" data-n="Attacco con incantesimo" data-b="${pb()+mod(a)}" style="width:100%">${sg(pb()+mod(a))}</button></label></div>`)
++box('Slot incantesimo',[1,2,3,4,5,6,7,8,9].map(l=>`<div class="row" style="padding:3px 0"><span style="width:60px">Liv. ${l}</span><input type="number" min="0" max="9" data-slot="${l}" value="${S.slots[l]||0}" style="width:64px" aria-label="Slot totali livello ${l}">${Array.from({length:Math.min(9,S.slots[l]||0)},(_,i)=>`<button class="dot ${(S.used[l]||0)>i?'on':''}" data-a="slot" data-n="${l}" data-b="${i+1}" aria-label="Slot speso"></button>`).join('')}</div>`).join(''))+list('spells')},
+Privilegi:()=>list('features')+list('traits')+list('feats'),
+Inventario:()=>list('items')+box('Monete',`<div class="g">${['mr:Rame (MR)','ma:Argento (MA)','me:Electrum (ME)','mo:Oro (MO)','mp:Platino (MP)'].map(s=>inp(...s.split(':'),'number')).join('')}</div>`)+box('Sintonia con oggetti magici',`<div class="g">${inp('sint1','Oggetto 1')}${inp('sint2','Oggetto 2')}${inp('sint3','Oggetto 3')}</div>`),
+Storia:()=>box('Personaggio',`<div class="g">${inp('alignment','Allineamento')}${inp('languages','Lingue')}</div>${area('aspetto','Aspetto')}${area('storia','Storia e personalità')}${area('note','Note')}`),
+Dati:()=>box('Salva o trasferisci la scheda',`<p>La scheda si salva da sola in questo browser. Per passarla da PC a telefono, copia il testo qui sotto e importalo sull'altro dispositivo.</p><textarea id="json">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Copia</button><button data-a="import">Importa dal riquadro</button><button data-a="reset">Nuova scheda</button></div>`)};
+
+function render(){
+const a=document.activeElement,id=a&&(a.dataset.f||a.dataset.slot);
+$('head').innerHTML=`<div class="g">${inp('name','Nome del personaggio')}${inp('class','Classe')}${inp('subclass','Sottoclasse')}${inp('species','Specie')}${inp('background','Background')}${inp('level','Livello','number')}${inp('xp','PE','number')}${inp('ac','Classe Armatura','number')}${inp('speed','Velocità')}${inp('size','Taglia')}</div>
+<div class="row" style="margin-top:8px"><b>PF ${num('hp')}/${num('hpmax')}${num('temp')?' +'+num('temp'):''}</b><span>Competenza ${sg(pb())}</span><span>Percezione passiva ${10+bonus('Percezione','sag')}</span><button data-a="d20" data-n="Iniziativa" data-b="${mod('des')}">Iniziativa ${sg(mod('des'))}</button><label class="row"><input type="checkbox" data-c="insp" ${S.f.insp?'checked':''}>Ispirazione eroica</label><button data-a="mode" class="${mode?'on':''}">${['Svantaggio','Tiro normale','Vantaggio'][mode+1]}</button></div>`;
+$('nav').innerHTML=Object.keys(VIEWS).map(t=>`<button data-a="tab" data-n="${t}" class="${t==tab?'on':''}">${t}</button>`).join('');
+$('main').innerHTML=VIEWS[tab]();}
+
+function open_(k,i){const x=S[k][i];const rows=FIELDS[k].filter(([f,,t])=>t!='area'&&f!='name'&&x[f]!=null&&x[f]!=='').map(([f,l])=>`<div><small>${l}:</small> ${esc(x[f])}</div>`).join('');
+$('dlg').innerHTML=`<h2>${esc(x.name)}</h2>${rows}<p class="desc">${esc(x.desc||'Nessuna descrizione. Premi Modifica per aggiungerla.')}</p><div class="row">${k=='spells'&&x.dmg?`<button data-a="dmg" data-k="${k}" data-i="${i}">Tira ${esc(x.dmg)}</button>`:''}<button data-a="edit" data-k="${k}" data-i="${i}">Modifica</button><button data-a="del" data-k="${k}" data-i="${i}">Rimuovi</button><button data-a="close">Chiudi</button></div><div id="res" role="status"></div>`;$('dlg').showModal()}
+function form(k,i){const x=i>=0?S[k][i]:{},cat=i<0&&CATALOG[k]||[];
+$('dlg').innerHTML=`<form data-k="${k}" data-i="${i}"><h2>${TITLE[k]}</h2>${cat.length?`<label>Dal regolamento<input id="pick" list="cat" placeholder="Cerca per nome"><datalist id="cat">${cat.map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist></label>`:''}${FIELDS[k].map(([f,l,t])=>`<label>${l}${t=='area'?`<textarea name="${f}">${esc(x[f])}</textarea>`:`<input name="${f}" type="${t||'text'}" value="${esc(x[f])}" ${f=='name'?'required':''}>`}</label>`).join('')}<div class="row" style="margin-top:10px"><button class="on">Salva</button><button type="button" data-a="close">Annulla</button></div></form>`;
+if(!$('dlg').open)$('dlg').showModal()}
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const{a,n,k}=t.dataset,i=+t.dataset.i,b=+t.dataset.b,x=k&&S[k][i];
+if(a=='tab')tab=n;
+else if(a=='d20')return d20(n,b);
+else if(a=='die')return roll('1d'+b);
+else if(a=='free')return roll($('expr').value);
+else if(a=='atk')return d20(x.name,parseInt(x.atk)||0);
+else if(a=='dmg'){roll(x.dmg||'');if($('dlg').open)$('res').textContent=$('toast').textContent;return}
+else if(a=='open')return open_(k,i);
+else if(a=='add')return form(k,-1);
+else if(a=='edit')return form(k,i);
+else if(a=='close')return $('dlg').close();
+else if(a=='del'){if(t.textContent!='Confermi?'){t.textContent='Confermi?';return}S[k].splice(i,1);$('dlg').close()}
+else if(a=='mode')mode=mode==0?1:mode==1?-1:0;
+else if(a=='prof')S.prof[n]=((S.prof[n]||0)+1)%(n.startsWith('ts_')?2:3);
+else if(a=='use')x.spent=((x.spent||0)+1)%(+x.uses+1);
+else if(a=='slot')S.used[n]=S.used[n]==b?b-1:b;
+else if(a=='death')S.death[n]=S.death[n]==b?b-1:b;
+else if(a=='hurt'||a=='heal'){let v=Math.max(0,+$('delta').value||0);if(a=='heal'){if(v>0){if(num('hp')==0)S.death={s:0,f:0};S.f.hp=Math.min(num('hpmax'),num('hp')+v)}}else{const ab=Math.min(v,num('temp'));S.f.temp=num('temp')-ab;S.f.hp=Math.max(0,num('hp')-(v-ab))}}
+else if(a=='hd'){const d=parseInt(String(S.f.hddie||'').replace(/\D/g,''));if(!d)return toast('Indica prima il dado vita, es. d8');if(num('hdspent')>=num('level'))return toast('Dadi vita esauriti');const r=die(d),h=Math.max(1,r+mod('cos'));S.f.hdspent=num('hdspent')+1;S.f.hp=Math.min(num('hpmax'),num('hp')+h);toast(`Dado vita: ${r} ${sg(mod('cos'))} → recuperi ${h} PF`)}
+else if(a=='short')return toast('Riposo breve: spendi i dadi vita e ripristina a mano gli usi che si ricaricano');
+else if(a=='long'){S.f.hp=num('hpmax');S.f.temp=0;S.f.hdspent=0;S.used={};S.death={s:0,f:0};['features','traits','feats'].forEach(k=>S[k].forEach(x=>x.spent=0));toast('Riposo lungo completato')}
+else if(a=='copy'){const j=$('json');j.select();if(navigator.clipboard)navigator.clipboard.writeText(j.value).then(()=>toast('Copiata'),()=>toast('Selezionata: copiala a mano'));return}
+else if(a=='import'){try{const d=JSON.parse($('json').value);if(!d.f||!Array.isArray(d.spells))throw 0;S=Object.assign(blank(),d);toast('Scheda importata')}catch(e){return toast('Testo non valido')}}
+else if(a=='reset'){if(t.textContent!='Cancella tutto?'){t.textContent='Cancella tutto?';return}S=blank()}
+save();render()});
+document.addEventListener('change',e=>{const t=e.target;
+if(t.id=='pick'){const f=t.form,c=CATALOG[f.dataset.k].find(c=>c.name==t.value);if(c)for(const[k,v]of Object.entries(c))if(f.elements[k])f.elements[k].value=v;return}
+if(t.dataset.f)S.f[t.dataset.f]=t.value;else if(t.dataset.c)S.f[t.dataset.c]=t.checked;else if(t.dataset.slot){const l=t.dataset.slot;S.slots[l]=Math.max(0,Math.min(9,+t.value||0));S.used[l]=Math.min(S.used[l]||0,S.slots[l])}else return;
+save();setTimeout(render)});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.dataset.k,i=+f.dataset.i,o=Object.fromEntries(new FormData(f));if(k=='spells')o.level=+o.level||0;if(i>=0)Object.assign(S[k][i],o);else S[k].push(o);$('dlg').close();save();render()});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset.a=='open')e.target.click()});
+render();
+</script>
+</body>
+</html>
