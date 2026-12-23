@@ -75,6 +75,13 @@ dialog::backdrop{background:#0008}
 .sp .n{flex:1;cursor:pointer;min-width:0}
 .sp .dot{width:17px;height:17px}
 @media(min-width:820px){.p1{grid-template-columns:repeat(3,minmax(0,1fr))}.p2{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.p3{grid-template-columns:repeat(3,minmax(0,1fr))}.hd{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center}}
+#pop{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));z-index:4;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;width:min(340px,94vw);padding:10px;background:var(--card);border:2px solid var(--ink);border-radius:16px;box-shadow:0 6px 24px #0005}
+#pop[hidden]{display:none}
+#pop small{width:100%;text-align:center;color:var(--mut)}
+#pop button{min-width:52px;height:48px;font-size:24px;touch-action:manipulation}
+#pop input{width:90px;height:48px;text-align:center;font-size:22px}
+body.popping{padding-bottom:150px}
+body.popping #toast{bottom:145px}
 </style>
 </head>
 <body>
@@ -133,11 +140,12 @@ const EXTRA=[{name:'Fame di Hadar',level:3,school:'Evocazione',classes:'warlock'
 CATALOG.spells.push(...EXTRA);
 const fix=c=>{for(const x of c.spells||[]){const e=EXTRA.find(y=>y.name==x.name);if(e&&/^Non presente nell/.test(x.desc||''))Object.assign(x,e)}return c};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const sig=c=>JSON.stringify({...c,id:0,mt:0});
+const sig=c=>JSON.stringify({...c,id:0,mt:0},(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
 const sigs={};
 DB.deleted=DB.deleted||{};
-for(const c of DB.list){if(c.id)continue;const pristine=c.f.name=='Silas Sottovoce'&&sig(Object.assign(blank(),c))==sig(silas());
+for(const c of DB.list){if(c.id)continue;const pristine=c.f.name=='Silas Sottovoce'&&sig(fix(Object.assign(blank(),c)))==sig(fix(silas()));
 c.id=c.f.name=='Silas Sottovoce'&&!DB.list.some(x=>x.id=='silas')?'silas':newId();c.mt=pristine?0:1}
+for(const c of DB.list)if(c.id=='silas'&&c.mt==1&&sig(fix(Object.assign(blank(),c)))==sig(fix(silas())))c.mt=0;
 const load=i=>{DB.cur=i;S=DB.list[i]=fix(Object.assign(blank(),DB.list[i]));if(!S.id){S.id=newId();S.mt=Date.now()}if(!(S.id in sigs)||sigs[S.id].mt!=S.mt)sigs[S.id]={mt:S.mt||0,s:sig(S)}};
 load(Math.min(DB.cur,DB.list.length-1));
 const $=id=>document.getElementById(id);
@@ -199,7 +207,7 @@ ${fr('Punti ferita temporanei',nin('temp','Punti ferita temporanei','big'))}
 <div class="duo">${fr('Dadi vita',`<label>Dado<input data-f="hddie" value="${esc(S.f.hddie)}"></label><div style="margin:4px 0">Rimasti ${num('level')-num('hdspent')} / ${num('level')}</div><button data-a="hd">Spendi</button>`)}${fr('TS contro morte',[['s','Successi'],['f','Fallimenti']].map(([k,l])=>`<div style="margin-bottom:6px"><small>${l}</small><div class="row">${[1,2,3].map(i=>`<button class="dot ${S.death[k]>=i?'on':''}" data-a="death" data-n="${k}" data-b="${i}" aria-label="${l} ${i}"></button>`).join('')}</div></div>`).join(''))}</div>
 <div class="row"><button data-a="short">Riposo breve</button><button data-a="long">Riposo lungo</button></div>
 ${fr('Attacchi e incantesimi',atk+ta('atknotes','Note sugli attacchi',4)+addb('weapons','Arma')+`<div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="expr" placeholder="Tiro libero, es. 2d6+3"><button data-a="free">Tira</button></div>`)}
-${fr('Equipaggiamento',`<div class="coins"><div>${[['mr','MR'],['ma','MA'],['me','ME'],['mo','MO'],['mp','MP']].map(([k,l])=>`<label>${l}${nin(k,l)}</label>`).join('')}</div><div style="min-width:0">${entries('items',x=>'× '+(x.qty||1))}${ta('equiptext','Note equipaggiamento',5)}</div></div>`+addb('items','Oggetto'))}`;
+${fr('Equipaggiamento',`<div class="coins"><div>${[['mr','MR'],['ma','MA'],['me','ME'],['mo','MO'],['mp','MP']].map(([k,l])=>`<label>${l}${nin(k,l)}</label>`).join('')}</div><div style="min-width:0">${S.items.map((x,i)=>entry('items',x,i,'× '+(x.qty??1),`<button data-a="qty" data-k="items" data-i="${i}" data-b="-1" aria-label="Uno in meno">−</button><button data-a="qty" data-k="items" data-i="${i}" data-b="1" aria-label="Uno in più">+</button>`)).join('')}${ta('equiptext','Note equipaggiamento',5)}</div></div>`+addb('items','Oggetto'))}`;
 const right=[['personality','Tratti caratteriali'],['ideals','Ideali'],['bonds','Legami'],['flaws','Difetti']].map(([k,l])=>fr(l,ta(k,l))).join('')
 +fr('Privilegi e tratti',ta('featnotes','Riassunto privilegi',6)+['features','traits','feats'].map(k=>entries(k,x=>x.source||'')).join('')+`<div class="row" style="margin-top:6px"><button data-a="add" data-k="features">+ Privilegio</button><button data-a="add" data-k="traits">+ Tratto</button><button data-a="add" data-k="feats">+ Talento</button></div>`);
 return `<div class="sheet p1"><div>${left}</div><div>${mid}</div><div>${right}</div></div>`}
@@ -224,7 +232,8 @@ function render(){
 $('head').innerHTML=`<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><select id="who" aria-label="Personaggio">${DB.list.map((c,i)=>`<option value="${i}" ${i==DB.cur?'selected':''}>${esc(c.f.name||'Senza nome')}</option>`).join('')}</select><button data-a="mode" class="${mode?'on':''}" style="white-space:nowrap">${['Svantaggio','Tiro normale','Vantaggio'][mode+1]}</button></div>`
 +(tab=='Scheda'?`<section class="hd"><label>Nome del personaggio<input class="name" data-f="name" value="${esc(S.f.name)}"></label><div class="g">${inp('class','Classe e sottoclasse')}${inp('level','Livello','number')}${inp('background','Background')}${inp('player','Nome del giocatore')}${inp('species','Specie')}${inp('alignment','Allineamento')}${inp('xp','Punti esperienza','number')}</div></section>`:'');
 $('nav').innerHTML=Object.keys(VIEWS).map(t=>`<button data-a="tab" data-n="${t}" class="${t==tab?'on':''}">${t}</button>`).join('');
-$('main').innerHTML=VIEWS[tab]();}
+$('main').innerHTML=VIEWS[tab]();
+document.querySelectorAll('#head input[type=number],#main input[type=number][data-f],#main input[data-slot]').forEach(i=>i.readOnly=true)}
 
 function open_(k,i){const x=S[k][i];const rows=FIELDS[k].filter(([f,,t])=>t!='area'&&f!='name'&&x[f]!=null&&x[f]!=='').map(([f,l])=>`<div><small>${l}:</small> ${esc(x[f])}</div>`).join('');
 $('dlg').innerHTML=`<h2>${esc(x.name)}</h2>${rows}<p class="desc">${esc(x.desc||'Nessuna descrizione. Premi Modifica per aggiungerla.')}</p><div class="row">${k=='spells'&&x.dmg?`<button data-a="dmg" data-k="${k}" data-i="${i}">Tira ${esc(x.dmg)}</button>`:''}<button data-a="edit" data-k="${k}" data-i="${i}">Modifica</button><button data-a="del" data-k="${k}" data-i="${i}">Rimuovi</button><button data-a="close">Chiudi</button></div><div id="res" role="status"></div>`;$('dlg').showModal()}
@@ -233,7 +242,7 @@ $('dlg').innerHTML=`<form data-k="${k}" data-i="${i}"><h2>${TITLE[k]}</h2>${cat.
 if(!$('dlg').open)$('dlg').showModal()}
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const{a,n,k}=t.dataset,i=+t.dataset.i,b=+t.dataset.b,x=k&&S[k][i];
-if(a=='tab')tab=n;
+if(a=='tab'){tab=n;popClose()}
 else if(a=='d20')return d20(n,b);
 else if(a=='die')return roll('1d'+b);
 else if(a=='free')return roll($('expr').value);
@@ -241,6 +250,7 @@ else if(a=='atk')return d20(x.name,parseInt(x.atk)||0);
 else if(a=='dmg'){roll(x.dmg||'');if($('dlg').open)$('res').textContent=$('toast').textContent;return}
 else if(a=='open')return open_(k,i);
 else if(a=='add')return form(k,-1,t.dataset.b);
+else if(a=='qty')x.qty=Math.max(0,(+(x.qty??1))+b);
 else if(a=='prep')x.prep=!x.prep;
 else if(a=='new'){DB.list.push(Object.assign(blank(),{id:newId(),mt:Date.now()}));load(DB.list.length-1);tab='Scheda';schedule()}
 else if(a=='silas'){DB.list.push(Object.assign(silas(),{id:newId(),mt:Date.now()}));load(DB.list.length-1);tab='Scheda';schedule()}
@@ -265,7 +275,7 @@ else if(a=='import'){try{const d=JSON.parse($('json').value);if(!d.f||!Array.isA
 else if(a=='reset'){if(t.textContent!='Confermi?'){t.textContent='Confermi?';return}DB.deleted[S.id]=Date.now();DB.list.splice(DB.cur,1);if(!DB.list.length)DB.list.push(Object.assign(blank(),{id:newId(),mt:0}));load(0);schedule()}
 save();render()});
 document.addEventListener('change',e=>{const t=e.target;
-if(t.id=='who'){save();load(+t.value)}else if(t.dataset.f)S.f[t.dataset.f]=t.value;else if(t.dataset.c)S.f[t.dataset.c]=t.checked;else if(t.dataset.slot){const l=t.dataset.slot;S.slots[l]=Math.max(0,Math.min(9,+t.value||0));S.used[l]=Math.min(S.used[l]||0,S.slots[l])}else return;
+if(t.id=='who'){popClose();save();load(+t.value)}else if(t.dataset.f)S.f[t.dataset.f]=t.value;else if(t.dataset.c)S.f[t.dataset.c]=t.checked;else if(t.dataset.slot){const l=t.dataset.slot;S.slots[l]=Math.max(0,Math.min(9,+t.value||0));S.used[l]=Math.min(S.used[l]||0,S.slots[l])}else return;
 save();setTimeout(render)});
 const norm=v=>String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 document.addEventListener('input',e=>{if(e.target.id!='q')return;const k=e.target.dataset.k,words=norm(e.target.value).split(/\s+/).filter(Boolean);
@@ -315,6 +325,25 @@ const syncBox=()=>box('Sincronizzazione tra dispositivi',SY.token
 ?`<p>Attiva. ${SY.err?'<b>Errore: '+esc(SY.err)+'</b>':SY.last?'Ultima sincronizzazione: '+new Date(SY.last).toLocaleString('it-IT'):'In corso…'}</p><div class="row"><button data-a="syncnow">Sincronizza ora</button><button data-a="syncoff">Scollega questo dispositivo</button></div>`
 :`<p>Incolla il codice di accesso GitHub con il permesso <b>gist</b> (lo stesso metodo di Backlog). Va fatto una volta su ogni dispositivo.</p><div class="row" style="flex-wrap:nowrap"><input id="token" type="password" autocomplete="off" placeholder="Codice di accesso"><button data-a="syncon">Attiva</button></div><p><a href="https://github.com/settings/tokens/new?scopes=gist&description=Scheda%20D%26D" target="_blank" rel="noopener" style="color:var(--acc)">Crea un codice su GitHub</a></p>`);
 
+// ---------- Menu più/meno per i valori numerici ----------
+const pop=document.createElement('div');pop.id='pop';pop.hidden=true;document.body.appendChild(pop);
+const NUMS='#head input[type=number],#main input[type=number][data-f],#main input[data-slot]';
+let popKey=null,popSlot=false;
+const LIMITS={level:[1,20],hp:[0,null],hpmax:[1,9999],temp:[0,9999],savebonus:[-20,20],for:[1,30],des:[1,30],cos:[1,30],int:[1,30],sag:[1,30],car:[1,30]};
+const popVal=()=>popSlot?S.slots[popKey]||0:num(popKey);
+function popSet(v){v=Math.round(+v||0);
+if(popSlot){v=Math.max(0,Math.min(9,v));S.slots[popKey]=v;S.used[popKey]=Math.min(S.used[popKey]||0,v)}
+else{let[lo,hi]=LIMITS[popKey]||[0,9999999];if(popKey=='hp')hi=num('hpmax');v=Math.max(lo,Math.min(hi,v));if(popKey=='hp'&&num('hp')==0&&v>0)S.death={s:0,f:0};S.f[popKey]=v}
+save();render();const i=$('popv');if(i)i.value=v}
+function popClose(){pop.hidden=true;popKey=null;document.body.classList.remove('popping')}
+function popOpen(el){popSlot=!!el.dataset.slot;popKey=popSlot?el.dataset.slot:el.dataset.f;
+const label=popSlot?'Slot di livello '+popKey:el.getAttribute('aria-label')||el.closest('label')?.firstChild.textContent||popKey;
+pop.innerHTML=`<small>${esc(label)}</small><button data-step="-1" aria-label="Togli uno">−</button><input id="popv" type="number" value="${popVal()}" aria-label="${esc(label)}"><button data-step="1" aria-label="Aggiungi uno">+</button><button data-step="0" aria-label="Chiudi">✓</button>`;
+pop.hidden=false;document.body.classList.add('popping')}
+pop.addEventListener('click',e=>{const b=e.target.closest('[data-step]');e.stopPropagation();if(!b)return;+b.dataset.step?popSet(popVal()+ +b.dataset.step):popClose()});
+pop.addEventListener('change',e=>{e.stopPropagation();popSet(e.target.value)});
+document.addEventListener('click',e=>{if(e.target.matches(NUMS))popOpen(e.target);else if(!pop.hidden&&e.target.isConnected&&!e.target.closest('#pop'))popClose()},true);
+document.addEventListener('keydown',e=>{if(e.key=='Escape')popClose();else if(e.key=='Enter'&&e.target.matches(NUMS))popOpen(e.target)});
 render();
 save();
 syncNow();
