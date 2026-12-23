@@ -45,6 +45,8 @@ dialog::backdrop{background:#0008}
 .ritratto small,.foto small{display:block;margin-top:4px;color:var(--mut);font-size:12px}
 .ref{color:var(--acc);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 dialog .back{margin-bottom:10px}
+#sync{display:block;margin:0 auto 8px;font-size:12px;padding:3px 12px;border-radius:14px}
+#sync.ko{border:2px solid #d97706}
 .desc{margin:14px 0;font-size:17px;line-height:1.6;overflow-wrap:break-word}
 .desc p{margin:0 0 .8em;white-space:pre-wrap}
 .dc{white-space:nowrap;color:var(--acc)}
@@ -661,18 +663,35 @@ document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset.a=='
 const SKEY='dnd-sync',FILE='dnd-sync.json';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
-let syncT,syncing=false,again=false,stale=false;
+let syncT,syncing=false,again=false,stale=false,lastErr='';
+const syncText=()=>/claude/.test(location.hostname)?'⚠ Qui in Claude non si sincronizza: usa il sito':!SY.token?'⚠ Sincronizzazione non attiva su questo dispositivo':SY.err?'⚠ Sincronizzazione ferma: '+SY.err:SY.last?'☁ Sincronizzato alle '+new Date(SY.last).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'☁ Sincronizzazione in corso…';
+const syncLabel=()=>{const e=document.getElementById('sync');if(e){e.textContent=syncText();e.classList.toggle('ko',!SY.token||!!SY.err)}};
 const schedule=()=>{if(SY.token){clearTimeout(syncT);syncT=setTimeout(syncNow,3000)}};
 async function gh(path,opts={}){const r=await fetch('https://api.github.com'+path,{cache:'no-store',...opts,headers:{Authorization:'Bearer '+SY.token,Accept:'application/vnd.github+json'}});
 if(r.status==401)throw new Error('Codice di accesso non valido o scaduto');
 if(r.status==403||r.status==404)throw new Error('Il codice non ha il permesso "gist", o il gist non esiste più');
 if(!r.ok)throw new Error('GitHub ha risposto '+r.status);return r.json()}
 const payload=()=>({app:'dnd',v:1,list:DB.list.filter(c=>c.mt>0||c.id=='silas'),deleted:DB.deleted,notes:notesMerge(null,DB.deleted)});
+// unione voce per voce: parte dall'ultima versione sincronizzata (base) e tiene le modifiche di entrambi i dispositivi
+const BKEY='dnd-base';let BASE={};try{BASE=JSON.parse(localStorage.getItem(BKEY))||{}}catch(e){}
+const same=(a,b)=>a===undefined||b===undefined?a===b:sig({v:a})==sig({v:b});
+function pick(b,l,r,newer){if(same(l,r))return l;if(b){if(same(l,b.v))return r;if(same(r,b.v))return l}if(l===undefined)return r;if(r===undefined)return l;return newer?r:l}
+function mergeChar(base,l,r){const newer=r.mt>=l.mt,out={...(newer?l:r),...(newer?r:l)};
+for(const k of['f','prof','slots','used','death']){const o={};for(const n of new Set([...Object.keys(l[k]||{}),...Object.keys(r[k]||{})])){const v=pick(base&&{v:base[k]?.[n]},l[k]?.[n],r[k]?.[n],newer);if(v!==undefined)o[n]=v}out[k]=o}
+for(const k of['spells','weapons','items','features','traits','feats']){const map=a=>{const m=new Map,c={};for(const x of a||[]){const n=String(x.name).toLowerCase();c[n]=(c[n]||0)+1;m.set(n+'#'+c[n],x)}return m};
+const L=map(l[k]),R=map(r[k]),B=base&&map(base[k]),o=[];
+for(const n of new Set([...(newer?R:L).keys(),...(newer?L:R).keys()])){let x=L.get(n),y=R.get(n),v;
+// tolta da una parte e modificata dall'altra: resta quella modificata
+if(B&&B.has(n)&&(!x||!y)){const z=x||y;v=same(z,B.get(n))?undefined:z}else v=pick(B&&{v:B.get(n)},x,y,newer);if(v!==undefined)o.push(v)}out[k]=o}
+out.mt=Math.max(l.mt,r.mt);if(sig(out)!=sig(r)&&sig(out)!=sig(l))out.mt=Date.now();return out}
 function merge(remote){const del={...DB.deleted};for(const[k,v]of Object.entries(remote.deleted||{}))del[k]=Math.max(v,del[k]||0);
 const map=new Map(DB.list.map(c=>[c.id,c])),extra=[];
 for(const r of (remote.list||[]).map(fix)){const l=map.get(r.id);
 if(!l)map.set(r.id,r);
-else if(r.mt>=l.mt){map.set(r.id,r);if(l.mt==1&&sig(r)!=sig(l))extra.push({...l,id:newId(),mt:Date.now(),f:{...l.f,name:(l.f.name||'Senza nome')+' (copia)'}})}}
+else if(!l.mt)map.set(r.id,r);
+else if(!r.mt)continue;
+else if(l.mt==1&&!BASE[r.id]){if(r.mt>=l.mt){map.set(r.id,r);if(sig(r)!=sig(l))extra.push({...l,id:newId(),mt:Date.now(),f:{...l.f,name:(l.f.name||'Senza nome')+' (copia)'}})}}
+else map.set(r.id,mergeChar(BASE[r.id]&&fix(BASE[r.id]),fix(Object.assign(blank(),l)),r))}
 let list=[...map.values(),...extra].filter(c=>!(c.id in del&&del[c.id]>=c.mt));
 if(list.some(c=>c.mt>0||c.id=='silas'))list=list.filter(c=>c.mt>0||c.id=='silas');
 if(!list.length)list=[Object.assign(blank(),{id:newId(),mt:0})];
@@ -689,15 +708,19 @@ if(f){const text=f.truncated?await(await fetch(f.raw_url,{cache:'no-store'})).te
 const changed=merge(remote);save(true);
 const out=JSON.stringify(payload());
 if(!f||out!=JSON.stringify({app:'dnd',v:1,list:remote.list,deleted:remote.deleted,notes:remote.notes}))await gh('/gists/'+SY.gist,{method:'PATCH',body:JSON.stringify({files:{[FILE]:{content:out}}})});
-SY.last=Date.now();SY.err='';if(changed||tab=='Dati')refresh()}
-catch(e){SY.err=e.message=='Failed to fetch'?'GitHub non raggiungibile da qui':e.message;toast('Sincronizzazione: '+SY.err);if(tab=='Dati')refresh()}
+BASE=Object.fromEntries(JSON.parse(out).list.map(c=>[c.id,c]));try{localStorage.setItem(BKEY,JSON.stringify(BASE))}catch(e){}
+SY.last=Date.now();SY.err='';syncLabel();if(changed||tab=='Dati')refresh()}
+catch(e){SY.err=e.message=='Failed to fetch'?'GitHub non raggiungibile da qui':e.message;if(SY.err!=lastErr)toast('Sincronizzazione: '+SY.err);lastErr=SY.err;syncLabel();if(tab=='Dati')refresh()}
 finally{saveSY();syncing=false;if(again){again=false;schedule()}}}
+// anche con l'app aperta controlla le modifiche fatte altrove
+setInterval(()=>{if(document.visibilityState=='visible'&&!drawing&&!$('dlg').open)syncNow()},20000);
+new MutationObserver(()=>{const h=$('head');if(h.querySelector('#sync'))return;const b=document.createElement('button');b.type='button';b.id='sync';b.dataset.a=SY.token?'syncnow':'tab';b.dataset.n='Dati';h.append(b);syncLabel()}).observe($('head'),{childList:true});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')syncNow();else if(SY.token)syncNow()});
 window.addEventListener('online',()=>syncNow());
 document.addEventListener('focusout',()=>setTimeout(()=>{if(stale)refresh()},100));
 const syncBox=()=>box('Sincronizzazione tra dispositivi',SY.token
-?`<p>Attiva. ${SY.err?'<b>Errore: '+esc(SY.err)+'</b>':SY.last?'Ultima sincronizzazione: '+new Date(SY.last).toLocaleString('it-IT'):'In corso…'}</p><div class="row"><button data-a="syncnow">Sincronizza ora</button><button data-a="syncoff">Scollega questo dispositivo</button></div>`
-:`<p>Incolla il codice di accesso GitHub con il permesso <b>gist</b> (lo stesso metodo di Backlog). Va fatto una volta su ogni dispositivo.</p><div class="row" style="flex-wrap:nowrap"><input id="token" type="password" autocomplete="off" placeholder="Codice di accesso"><button data-a="syncon">Attiva</button></div><p><a href="https://github.com/settings/tokens/new?scopes=gist&description=Scheda%20D%26D" target="_blank" rel="noopener" style="color:var(--acc)">Crea un codice su GitHub</a></p>`);
+?`<p><small>Archivio ${esc((SY.gist||'').slice(-6))}: deve essere uguale su tutti i dispositivi.</small></p><p>Attiva. ${SY.err?'<b>Errore: '+esc(SY.err)+'</b>':SY.last?'Ultima sincronizzazione: '+new Date(SY.last).toLocaleString('it-IT'):'In corso…'}</p><div class="row"><button data-a="syncnow">Sincronizza ora</button><button data-a="syncoff">Scollega questo dispositivo</button></div>`
+:`<p><b>Non attiva su questo dispositivo:</b> le modifiche restano solo qui.</p><p>Incolla il codice di accesso GitHub con il permesso <b>gist</b> (lo stesso metodo di Backlog). Va fatto una volta su ogni dispositivo.</p><div class="row" style="flex-wrap:nowrap"><input id="token" type="password" autocomplete="off" placeholder="Codice di accesso"><button data-a="syncon">Attiva</button></div><p><a href="https://github.com/settings/tokens/new?scopes=gist&description=Scheda%20D%26D" target="_blank" rel="noopener" style="color:var(--acc)">Crea un codice su GitHub</a></p>`);
 
 // ---------- Menu più/meno per i valori numerici ----------
 const pop=document.createElement('div');pop.id='pop';pop.hidden=true;document.body.appendChild(pop);
@@ -731,7 +754,7 @@ g.clearRect(0,0,w,h);for(const f of F){f.y=(f.y-f.v+1)%1;const x=f.x*w+Math.sin(
 g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=9;
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798038851';
+const BUILD='1798039590';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
