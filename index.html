@@ -497,7 +497,7 @@ function page2(){return `<section class="hd"><div class="name">${esc(S.f.name)}<
 
 function page3(){const a=S.f.spab in AB?S.f.spab:'int';
 const lv=l=>{const rows=S.spells.map((x,i)=>({x,i})).filter(o=>(+o.x.level||0)==l).map(({x,i})=>`<div class="sp">${l?`<button class="dot ${x.prep?'on':''}" data-a="prep" data-k="spells" data-i="${i}" aria-label="Preparato"></button>`:''}<div class="n" data-a="open" data-k="spells" data-i="${i}" tabindex="0" role="button">${esc(x.name)}${x.tag?` <small>(${esc(x.tag)})</small>`:''}</div></div>`).join('');
-const slots=l?`<label class="row">Slot <input type="number" min="0" max="9" data-slot="${l}" value="${S.slots[l]||0}" aria-label="Slot totali livello ${l}"></label>${Array.from({length:Math.min(9,S.slots[l]||0)},(_,i)=>`<button class="dot ${(S.used[l]||0)>i?'on':''}" data-a="slot" data-n="${l}" data-b="${i+1}" aria-label="Slot speso"></button>`).join('')}`:'<b style="font-size:12px">TRUCCHETTI</b>';
+const p=pact(),slots=l&&p?(l==p.level?`<span class="row">Slot del patto ${Array.from({length:p.n},(_,i)=>`<button class="dot ${(S.used[l]||0)>i?'on':''}" data-a="slot" data-n="${l}" data-b="${i+1}" aria-label="Slot speso"></button>`).join('')}</span>`:`<small>${l<p.level?`si lancia con slot di ${p.level}°`:''}</small>`):l?`<label class="row">Slot <input type="number" min="0" max="9" data-slot="${l}" value="${S.slots[l]||0}" aria-label="Slot totali livello ${l}"></label>${Array.from({length:Math.min(9,S.slots[l]||0)},(_,i)=>`<button class="dot ${(S.used[l]||0)>i?'on':''}" data-a="slot" data-n="${l}" data-b="${i+1}" aria-label="Slot speso"></button>`).join('')}`:'<b style="font-size:12px">TRUCCHETTI</b>';
 return `<section><div class="lv"><b>${l}</b>${slots}</div>${rows}<button data-a="add" data-k="spells" data-b="${l}" style="margin-top:6px;font-size:13px">+ Aggiungi</button></section>`};
 return `<section class="hd"><div><div class="name">${esc(S.f.class)}</div><small>Classe da incantatore</small></div><div class="trio"><div><select data-f="spab" aria-label="Caratteristica da incantatore">${Object.entries(AB).map(([k,n])=>`<option value="${k}" ${k==a?'selected':''}>${n}</option>`).join('')}</select>Caratteristica</div><div><input readonly value="${8+pb()+mod(a)}">CD incantesimi</div><div><button data-a="d20" data-n="Attacco con incantesimo" data-b="${pb()+mod(a)}">${sg(pb()+mod(a))}</button>Bonus attacco</div></div></section>
 <div class="sheet p3">${[[0,1,2],[3,4,5],[6,7,8,9]].map(c=>`<div>${c.map(lv).join('')}</div>`).join('')}</div>`}
@@ -610,7 +610,7 @@ for(const s of[...(a?.s||[]),...(b?.s||[])])if(!gone.has(s.i))m.set(s.i,s);
 out[id]={mt:top.mt,title:top.title,paper:top.paper,s:[...m.values()].sort((p,q)=>p.i<q.i?-1:1),x}}return out};
 })();
 const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas><small>Menu rapido: tieni ferma la punta sul foglio per mezzo secondo.</small></section>`;
-const BUILDV='1798049476';
+const BUILDV='1798060269';
 // ---------- Enciclopedia ----------
 // Il catalogo è già nell'app; regole, glossario e mostri arrivano da enc.js, caricato a parte.
 let encLoad=null,encOpen=new Set,encQuery='',encCache=null;
@@ -686,16 +686,22 @@ if(!OPT.anim)return toast(msg);
 const dice=mode?[{s:20,v:a},{s:20,v:b,off:true}]:[{s:20,v:a}];if(mode){dice[0].off=a!=r;dice[1].off=a==r}
 showDice({title:'Tiro salvezza contro morte',sub:'CD 10',dice,base:r,parts:pen?[{l:'Indebolimento',v:-pen}]:[],total:tot,crit:r==20?1:r==1?-1:0});
 const run=fxRun;setTimeout(()=>{if(run==fxRun&&fx.open)fx.querySelector('.fxc').textContent=esito},1500+(pen?600:0))}
-function slotChoices(x){const lv=+x.level||0;return Object.keys(S.slots).map(Number).filter(l=>l>=lv&&(S.slots[l]||0)>(S.used[l]||0)).sort((a,b)=>a-b)}
+// Magia del patto: il Warlock ha pochi slot, tutti dello stesso livello (il massimo), calcolati dal livello del personaggio
+function pact(){if(!/^\s*warlock\b[^\/,+]*$/i.test(S.f.class||''))return null;const l=num('level');return{level:Math.max(1,Math.min(5,Math.ceil(l/2))),n:l>=17?4:l>=11?3:l>=2?2:1}}
+const slotTotals=()=>{const p=pact();return p?{[p.level]:p.n}:S.slots};
+function slotChoices(x){const lv=+x.level||0,t=slotTotals();return Object.keys(t).map(Number).filter(l=>l>=lv&&(t[l]||0)>(S.used[l]||0)).sort((a,b)=>a-b)}
+function noSlot(x){const p=pact();if(p&&(+x.level||0)>p.level)return `<button disabled>Livello troppo alto per i tuoi slot (${p.level}°)</button>`;
+if(p)return `<button disabled>Slot del patto finiti (${p.n} su ${p.n} spesi)</button><button data-a="short">Riposo breve: recuperali</button>`;
+return '<button disabled>Nessuno slot libero</button>'}
 const freeFeat=x=>x.tag=='Iniziato alla magia'&&S.feats.find(f=>f.name=='Iniziato alla magia'&&+f.uses>(f.spent||0));
 const isConc=x=>/^concentrazione/i.test(x.dur||'');
 function castButtons(x,i){const lv=+x.level||0,b=(l,t)=>`<button data-a="cast" data-i="${i}" data-l="${l}" class="on">${t}</button>`;
 if(!lv)return isConc(x)?b(0,'Lancia'):'';
 const list=slotChoices(x),free=freeFeat(x);
-return (free?b('free','Lancia gratis (talento)'):'')+list.map(l=>b(l,`Lancia (slot ${l}°)`)).join('')+(!free&&!list.length?'<button disabled>Nessuno slot libero</button>':'')}
+return (free?b('free','Lancia gratis (talento)'):'')+list.map(l=>b(l,`Lancia (slot ${l}°)`)).join('')+(!free&&!list.length?noSlot(x):'')}
 function cast(i,l){const x=S.spells[i];if(!x)return;const msg=[];let level=+x.level||0;
 if(l=='free'){const f=freeFeat(x);if(!f)return;f.spent=(f.spent||0)+1;msg.push('uso gratuito')}
-else if(+l){if(!slotChoices(x).includes(+l))return toast('Nessuno slot libero');S.used[l]=(S.used[l]||0)+1;level=+l;msg.push(`slot di ${l}°: ne restano ${S.slots[l]-S.used[l]}`)}
+else if(+l){if(!slotChoices(x).includes(+l))return toast('Nessuno slot libero');S.used[l]=(S.used[l]||0)+1;level=+l;msg.push(`slot di ${l}°: ne restano ${slotTotals()[l]-S.used[l]}`)}
 if(isConc(x)){if(S.f.conc&&S.f.conc!=x.name)msg.push('lasci '+S.f.conc);S.f.conc=x.name;msg.push('concentrazione')}
 if(x.name=='Armatura di Agathys'){const hp=5*level;S.f.temp=Math.max(num('temp'),hp);msg.push(`${hp} punti ferita temporanei, ${hp} danni da freddo`)}
 $('dlg').close();toast(`${x.name}${msg.length?' · '+msg.join(' · '):''}`);save();render()}
@@ -828,7 +834,7 @@ else if(a=='deathroll')return deathSave();
 else if(a=='death')S.death[n]=S.death[n]==b?b-1:b;
 else if(a=='hurt'||a=='heal'){let v=Math.max(0,+$('delta').value||0);if(a=='heal'){if(v>0){if(num('hp')==0)S.death={s:0,f:0};S.f.hp=Math.min(num('hpmax'),num('hp')+v)}}else{const ab=Math.min(v,num('temp'));S.f.temp=num('temp')-ab;S.f.hp=Math.max(0,num('hp')-(v-ab));if(v>0&&S.f.conc)setTimeout(()=>{damaged(v)})}}
 else if(a=='hd'){const d=parseInt(String(S.f.hddie||'').replace(/\D/g,''));if(!d)return toast('Indica prima il dado vita, es. d8');if(num('hdspent')>=num('level'))return toast('Dadi vita esauriti');const r=die(d),h=Math.max(1,r+mod('cos'));S.f.hdspent=num('hdspent')+1;S.f.hp=Math.min(num('hpmax'),num('hp')+h);if(OPT.anim)showDice({title:'Dado vita: punti ferita recuperati',dice:[{s:d,v:r}],base:r,parts:mod('cos')?[{l:'Costituzione',v:mod('cos')},...(r+mod('cos')<1?[{l:'Minimo 1',v:h-r-mod('cos')}]:[])]:[],total:h,crit:0});else toast(`Dado vita: ${r} ${sg(mod('cos'))} → recuperi ${h} PF`)}
-else if(a=='short'){if(/warlock/i.test(S.f.class))S.used={};toast(/warlock/i.test(S.f.class)?'Riposo breve: slot del patto recuperati':'Riposo breve: spendi i dadi vita e ripristina gli usi che si ricaricano')}
+else if(a=='short'){if($('dlg').open)$('dlg').close();if(/warlock/i.test(S.f.class))S.used={};toast(/warlock/i.test(S.f.class)?'Riposo breve: slot del patto recuperati':'Riposo breve: spendi i dadi vita e ripristina gli usi che si ricaricano')}
 else if(a=='long'){S.f.hp=num('hpmax');S.f.temp=0;S.f.hdspent=0;S.used={};S.f.conc='';S.f.exh=Math.max(0,exh()-1);S.death={s:0,f:0};['features','traits','feats'].forEach(k=>S[k].forEach(x=>x.spent=0));toast('Riposo lungo completato')}
 else if(a=='syncon'){const v=$('token').value.trim();if(!v)return toast('Incolla prima il codice');SY={token:v};saveSY();render();return syncNow()}
 else if(a=='syncoff'){SY={};saveSY()}
@@ -965,7 +971,7 @@ g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shado
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 setTimeout(()=>loadEnc().catch(()=>{}),600);
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798049476';
+const BUILD='1798060269';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
