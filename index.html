@@ -138,7 +138,7 @@ if(!DB||!DB.list||!DB.list.length){DB={list:[],cur:0};try{const x=JSON.parse(loc
 // incantesimi fuori dall'SRD: dati di gioco e riassunto scritto per questa app
 const EXTRA=[{name:'Fame di Hadar',level:3,school:'Evocazione',classes:'warlock',time:'azione',range:'45 metri',comp:'V, S, M',dur:'concentrazione, fino a 1 minuto',dmg:'2d6',desc:'Riassunto non ufficiale.\n\nCrea una sfera di raggio 6 metri, centrata su un punto entro gittata. L\'area è oscura ed è terreno difficile; chi è dentro è accecato.\n\nInizio del turno nella sfera: 2d6 danni da freddo.\nFine del turno nella sfera: tiro salvezza su Destrezza; se fallisce, 2d6 danni da acido.'}];
 CATALOG.spells.push(...EXTRA);
-const fix=c=>{for(const x of c.spells||[]){const e=EXTRA.find(y=>y.name==x.name);if(e&&/^Non presente nell/.test(x.desc||''))Object.assign(x,e)}return c};
+const fix=c=>{if(c.f&&c.f.imphp==null)c.f.imphp=21;for(const x of c.spells||[]){const e=EXTRA.find(y=>y.name==x.name);if(e&&/^Non presente nell/.test(x.desc||''))Object.assign(x,e)}return c};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const sig=c=>JSON.stringify({...c,id:0,mt:0},(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
 const sigs={};
@@ -223,15 +223,38 @@ return `<section><div class="lv"><b>${l}</b>${slots}</div>${rows}<button data-a=
 return `<section class="hd"><div><div class="name">${esc(S.f.class)}</div><small>Classe da incantatore</small></div><div class="trio"><div><select data-f="spab" aria-label="Caratteristica da incantatore">${Object.entries(AB).map(([k,n])=>`<option value="${k}" ${k==a?'selected':''}>${n}</option>`).join('')}</select>Caratteristica</div><div><input readonly value="${8+pb()+mod(a)}">CD incantesimi</div><div><button data-a="d20" data-n="Attacco con incantesimo" data-b="${pb()+mod(a)}">${sg(pb()+mod(a))}</button>Bonus attacco</div></div></section>
 <div class="sheet p3">${[[0,1,2],[3,4,5],[6,7,8,9]].map(c=>`<div>${c.map(lv).join('')}</div>`).join('')}</div>`}
 
+// ---------- Scheda del famiglio imp (SRD 5.2.1) ----------
+const hasImp=()=>S.features.some(x=>x.name=='Patto della catena');
+function pageImp(){
+const btn=(n,b)=>`<button class="val" data-a="d20" data-n="Imp · ${n}" data-b="${b}">${sg(b)}</button>`;
+const st=[['Forza',6,-2,-2],['Destrezza',17,3,3],['Costituzione',13,1,1],['Intelligenza',11,0,0],['Saggezza',12,1,1],['Carisma',14,2,2]];
+const inv=S.features.some(x=>x.name=='Investitura del Signore delle Catene');
+return `<section class="hd"><div><div class="name">Imp</div><small>Immondo Minuscolo (diavolo), legale malvagio · GS 1</small></div><div class="trio"><div class="shield"><input readonly value="13">Classe Armatura</div><div><button data-a="d20" data-n="Imp · Iniziativa" data-b="3">+3</button>Iniziativa</div><div><input readonly value="6 m">Volo 12 m</div></div></section>
+<div class="sheet p1"><div>
+${fr('Punti ferita',`<label>Attuali (massimo 21, 6d4 + 6)<input class="big" type="number" data-f="imphp" value="${esc(S.f.imphp)}" aria-label="Punti ferita dell'imp"></label>`)}
+${fr('Caratteristiche',`<div class="atk"><small>Nome</small><small>Prova</small><small>Tiro salvezza</small></div>`+st.map(([n,v,m,s])=>`<div class="atk"><span><b>${n}</b> ${v}</span>${btn(n,m)}${btn('TS '+n,s)}</div>`).join(''))}
+${fr('Abilità',[['Inganno',4],['Intuizione',3],['Furtività',5]].map(([n,b])=>`<div class="sk">${btn(n,b)}<span>${n}</span></div>`).join(''))}
+</div><div>
+${fr('Azioni',`<p><b>Pungiglione.</b> Attacco in mischia, portata 1,5 m. Colpito: 6 (1d6 + 3) danni perforanti più 7 (2d6) danni da veleno.</p><div class="row"><button data-a="d20" data-n="Imp · Pungiglione" data-b="5">Colpisci +5</button><button data-a="roll" data-n="1d6+3">1d6+3 perforanti</button><button data-a="roll" data-n="2d6">2d6 veleno</button></div>
+<p><b>Invisibilità.</b> L'imp può lanciare invisibilità su di sé senza bisogno di componenti per incantesimi e utilizzando il Carisma come caratteristica da incantatore.</p>
+<p><b>Mutaforma.</b> L'imp può assumere la forma bestiale di un topo (velocità 6 m), un corvo (6 m, volo 18 m) o un ragno (6 m, scalata 6 m), o tornare alla sua vera forma. Le sue statistiche di gioco restano le stesse in ogni forma, a eccezione della velocità. Nessun oggetto che indossa o trasporta viene trasformato.</p>`)}
+${fr('Tratti','<p><b>Resistenza alla magia.</b> L\'imp dispone di vantaggio ai tiri salvezza contro incantesimi e altri effetti magici.</p>')}
+</div><div>
+${fr('Difese e sensi','<p><b>Resistenze:</b> freddo<br><b>Immunità:</b> fuoco, veleno; avvelenato<br><b>Sensi:</b> Percezione passiva 11; scurovisione 36 m (non ostacolata dall\'oscurità magica)<br><b>Lingue:</b> Comune, Infernale</p>')}
+${fr('Patto della catena','<p>Il warlock può lanciare trova famiglio come azione di Magia senza spendere uno slot. Quando effettua l\'azione di Attacco, può rinunciare a uno dei suoi attacchi per far attaccare il famiglio con la sua reazione.</p>')}
+${inv?fr('Investitura del Signore delle Catene',`<p><b>Velocità:</b> volo o nuoto 12 m, a scelta.<br><b>Attacco rapido:</b> come azione bonus gli ordini di attaccare.<br><b>Danni:</b> contundenti, perforanti o taglienti possono diventare necrotici o radiosi.<br><b>CD:</b> i tiri salvezza che impone usano la tua CD incantesimi (${8+pb()+mod(S.f.spab in AB?S.f.spab:'car')}).<br><b>Resistenza:</b> quando subisce danni puoi usare la tua reazione per dargli resistenza.</p>`):''}
+${fr('Note',ta('impnote','Note sull\'imp',4))}
+</div></div>`}
 const VIEWS={
-Scheda:page1,Storia:page2,Incantesimi:page3,
+Scheda:page1,Storia:page2,Incantesimi:page3,Imp:pageImp,
 Dati:()=>syncBox()+box('Personaggi',`<div class="row"><button data-a="new">Nuovo personaggio</button><button data-a="silas">Aggiungi una copia di Silas dal PDF</button><button data-a="reset">Elimina il personaggio aperto</button></div>`)
 +box('Salva o trasferisci la scheda',`<p>Copia di riserva della scheda aperta: copia il testo e conservalo, oppure importane uno.</p><textarea id="json">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Copia</button><button data-a="import">Importa dal riquadro</button></div>`)};
 
 function render(){
+if(tab=='Imp'&&!hasImp())tab='Scheda';
 $('head').innerHTML=`<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><select id="who" aria-label="Personaggio">${DB.list.map((c,i)=>`<option value="${i}" ${i==DB.cur?'selected':''}>${esc(c.f.name||'Senza nome')}</option>`).join('')}</select><button data-a="mode" class="${mode?'on':''}" style="white-space:nowrap">${['Svantaggio','Tiro normale','Vantaggio'][mode+1]}</button></div>`
 +(tab=='Scheda'?`<section class="hd"><label>Nome del personaggio<input class="name" data-f="name" value="${esc(S.f.name)}"></label><div class="g">${inp('class','Classe e sottoclasse')}${inp('level','Livello','number')}${inp('background','Background')}${inp('player','Nome del giocatore')}${inp('species','Specie')}${inp('alignment','Allineamento')}${inp('xp','Punti esperienza','number')}</div></section>`:'');
-$('nav').innerHTML=Object.keys(VIEWS).map(t=>`<button data-a="tab" data-n="${t}" class="${t==tab?'on':''}">${t}</button>`).join('');
+$('nav').innerHTML=Object.keys(VIEWS).filter(t=>t!='Imp'||hasImp()).map(t=>`<button data-a="tab" data-n="${t}" class="${t==tab?'on':''}">${t}</button>`).join('');
 $('main').innerHTML=VIEWS[tab]();
 document.querySelectorAll('#head input[type=number],#main input[type=number][data-f],#main input[data-slot]').forEach(i=>i.readOnly=true)}
 
@@ -244,6 +267,7 @@ if(!$('dlg').open)$('dlg').showModal()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const{a,n,k}=t.dataset,i=+t.dataset.i,b=+t.dataset.b,x=k&&S[k][i];
 if(a=='tab'){tab=n;popClose()}
 else if(a=='d20')return d20(n,b);
+else if(a=='roll')return roll(n);
 else if(a=='die')return roll('1d'+b);
 else if(a=='free')return roll($('expr').value);
 else if(a=='atk')return d20(x.name,parseInt(x.atk)||0);
@@ -329,7 +353,7 @@ const syncBox=()=>box('Sincronizzazione tra dispositivi',SY.token
 const pop=document.createElement('div');pop.id='pop';pop.hidden=true;document.body.appendChild(pop);
 const NUMS='#head input[type=number],#main input[type=number][data-f],#main input[data-slot]';
 let popKey=null,popSlot=false;
-const LIMITS={level:[1,20],hp:[0,null],hpmax:[1,9999],temp:[0,9999],savebonus:[-20,20],for:[1,30],des:[1,30],cos:[1,30],int:[1,30],sag:[1,30],car:[1,30]};
+const LIMITS={imphp:[0,21],level:[1,20],hp:[0,null],hpmax:[1,9999],temp:[0,9999],savebonus:[-20,20],for:[1,30],des:[1,30],cos:[1,30],int:[1,30],sag:[1,30],car:[1,30]};
 const popVal=()=>popSlot?S.slots[popKey]||0:num(popKey);
 function popSet(v){v=Math.round(+v||0);
 if(popSlot){v=Math.max(0,Math.min(9,v));S.slots[popKey]=v;S.used[popKey]=Math.min(S.used[popKey]||0,v)}
