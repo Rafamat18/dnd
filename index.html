@@ -224,7 +224,7 @@ return `<section class="hd"><div><div class="name">${esc(S.f.class)}</div><small
 <div class="sheet p3">${[[0,1,2],[3,4,5],[6,7,8,9]].map(c=>`<div>${c.map(lv).join('')}</div>`).join('')}</div>`}
 
 // ---------- Scheda del famiglio imp (SRD 5.2.1) ----------
-const hasImp=()=>S.features.some(x=>x.name=='Patto della catena');
+const hasImp=()=>S.f.name=='Silas Sottovoce'||[...S.features,...S.feats,...S.traits].some(x=>/patto della catena/i.test(x.name||''))||/patto della catena/i.test((S.f.featnotes||'')+(S.f.addfeatures||''));
 function pageImp(){
 const btn=(n,b)=>`<button class="val" data-a="d20" data-n="Imp · ${n}" data-b="${b}">${sg(b)}</button>`;
 const st=[['Forza',6,-2,-2],['Destrezza',17,3,3],['Costituzione',13,1,1],['Intelligenza',11,0,0],['Saggezza',12,1,1],['Carisma',14,2,2]];
