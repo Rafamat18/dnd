@@ -38,7 +38,21 @@ label{display:block;font-size:12px;color:var(--mut)}
 .val{min-width:48px}
 dialog{width:min(640px,94vw);max-height:88vh;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px}
 dialog::backdrop{background:#0008}
-.desc{white-space:pre-wrap}
+.desc{margin:14px 0;font-size:17px;line-height:1.6;overflow-wrap:break-word}
+.desc p{margin:0 0 .8em;white-space:pre-wrap}
+.dc{white-space:nowrap;color:var(--acc)}
+.dhead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border-bottom:2px solid var(--acc);padding-bottom:8px;margin-bottom:8px}
+dialog .dhead h2{font-size:22px;line-height:1.2;margin:0}
+.dhead button{flex:none;width:40px;height:40px;padding:0;border-radius:50%}
+.sub{margin:0 0 10px;font-style:italic;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stats div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#80808014}
+.stats .wide{grid-column:1/-1}
+.stats small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.stats span{font-weight:600}
+.up{border-left:4px solid var(--acc);background:#80808018;border-radius:0 8px 8px 0;padding:10px 12px 2px;margin-top:6px}
+.up h3{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--acc)}
+.badge{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:12px;padding:1px 9px;color:var(--mut);margin-bottom:8px}
 #toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:5;width:max-content;max-width:94vw;text-align:center}
 .sheet{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .sheet>div{min-width:0;display:flex;flex-direction:column;gap:10px}
@@ -418,8 +432,26 @@ $('nav').innerHTML=Object.keys(VIEWS).filter(t=>t!='Imp'||hasImp()).map(t=>`<but
 $('main').innerHTML=VIEWS[tab]();
 document.querySelectorAll('#head input[type=number],#main input[type=number][data-f],#main input[data-slot]').forEach(i=>i.readOnly=true)}
 
-function open_(k,i){const x=S[k][i];const rows=FIELDS[k].filter(([f,,t])=>t!='area'&&f!='name'&&x[f]!=null&&x[f]!=='').map(([f,l])=>`<div><small>${l}:</small> ${esc(x[f])}</div>`).join('');
-$('dlg').innerHTML=`<h2>${esc(x.name)}</h2>${rows}<p class="desc">${esc(x.desc||'Nessuna descrizione. Premi Modifica per aggiungerla.')}</p><div class="row">${k=='spells'&&x.dmg?`<button data-a="dmg" data-k="${k}" data-i="${i}">Tira ${esc(x.dmg)}</button>`:''}<button data-a="edit" data-k="${k}" data-i="${i}">Modifica</button><button data-a="del" data-k="${k}" data-i="${i}">Rimuovi</button><button data-a="close">Chiudi</button></div><div id="res" role="status"></div>`;$('dlg').showModal()}
+function fmtDesc(t){
+const UP=/(Utilizzo di uno slot incantesimo di livello superiore\.|Trucchetto potenziato\.|Con uno slot di livello superiore,)/;
+let note='';t=String(t).replace(/^Riassunto non ufficiale\.\s*/,()=>{note='<span class="badge">Riassunto non ufficiale</span>';return''});
+const rich=v=>esc(v).replace(/\b(\d+d\d+(\s?\+\s?\d+)?)\b/g,'<b class="dc">$1</b>').replace(/(tiro salvezza su (Forza|Destrezza|Costituzione|Intelligenza|Saggezza|Carisma))/gi,'<b>$1</b>');
+// titoletti interni del regolamento e paragrafi lunghi spezzati in blocchi brevi
+const paras=p=>{p=p.replace(/(^|\n|\. )((?!(?:Il|La|Lo|Le|Gli|I|Un|Una|Se|In|Di) |L['’])[A-ZÈ][^.:,\n]{2,30})\. (?=(L['’]incantatore|Se |Quando ))/g,(m,a,h)=>(a.trim()?a.trim()+"\n":a)+'\u0001'+h+'\u0001');
+return p.split('\n').filter(x=>x.trim()).map(line=>{let head='';line=line.replace(/^\u0001(.*?)\u0001/,(m,h)=>{head=h;return''});
+const out=[];let cur='';for(const f of line.replace(/([.!?]) (?=[A-ZÈ])/g,'$1\u0002').split('\u0002')){if(cur&&cur.length+f.length>300){out.push(cur);cur=''}cur+=(cur?' ':'')+f}
+if(cur)out.push(cur);return out.map((v,j)=>`<p>${!j&&head?`<strong>${esc(head)}.</strong> `:''}${rich(v)}</p>`).join('')}).join('')};
+const m=t.split(UP);let h=note+paras(m[0]);
+for(let j=1;j<m.length;j+=2){const sl=!/^Trucchetto/.test(m[j]);h+=`<div class="up"><h3>${sl?'Con slot superiori':'Trucchetto potenziato'}</h3>${paras((/,$/.test(m[j])?m[j]+' ':'')+m[j+1].trim())}</div>`}
+return h}
+function spellHead(x){const lv=+x.level||0,sub=[lv?`Incantesimo di ${lv}° livello`:'Trucchetto',x.school,x.tag].filter(Boolean).join(' · ');
+const t=[['Tempo di lancio',x.time],['Gittata',x.range],['Componenti',x.comp],['Durata',x.dur],['Danni',x.dmg],['Classi',x.classes,1]].filter(o=>o[1]).map(([l,v,w])=>({l,v,w:w||String(v).length>40}));
+// un riquadro rimasto da solo sulla riga si allarga, così non restano buchi
+let col=0;t.forEach((o,i)=>{if(o.w){col=0;return}if(!col&&(!t[i+1]||t[i+1].w))o.w=1;else col^=1});
+return `<p class="sub">${esc(sub)}</p><div class="stats">${t.map(o=>`<div class="${o.w?'wide':''}"><small>${o.l}</small><span>${esc(o.v)}</span></div>`).join('')}</div>`}
+function open_(k,i){const x=S[k][i],sp=k=='spells';
+const rows=sp?spellHead(x):FIELDS[k].filter(([f,,t])=>t!='area'&&f!='name'&&x[f]!=null&&x[f]!=='').map(([f,l])=>`<div><small>${l}:</small> ${esc(x[f])}</div>`).join('');
+$('dlg').innerHTML=`<div class="dhead"><h2>${esc(x.name)}</h2><button data-a="close" aria-label="Chiudi">✕</button></div>${rows}<div class="desc">${x.desc?fmtDesc(x.desc):'<p>Nessuna descrizione. Premi Modifica per aggiungerla.</p>'}</div><div class="row">${sp&&x.dmg?`<button data-a="dmg" data-k="${k}" data-i="${i}" class="on">Tira ${esc(x.dmg)}</button>`:''}<button data-a="edit" data-k="${k}" data-i="${i}">Modifica</button><button data-a="del" data-k="${k}" data-i="${i}">Rimuovi</button></div><div id="res" role="status"></div>`;if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
 function form(k,i,lv){const x=i>=0?S[k][i]:{level:lv},cat=i<0&&(k=='weapons'?CATALOG.weapons:CATALOG[k])||[];
 $('dlg').innerHTML=`<form data-k="${k}" data-i="${i}"><h2>${TITLE[k]}</h2>${cat.length?`<div><label>Cerca nel regolamento<input id="q" data-k="${k}" placeholder="Nome, classe o livello, es. palla / mago" autocomplete="off"></label><div id="hits"></div></div>`:''}${FIELDS[k].map(([f,l,t])=>`<label>${l}${t=='area'?`<textarea name="${f}">${esc(x[f])}</textarea>`:`<input name="${f}" type="${t||'text'}" value="${esc(x[f])}" ${f=='name'?'required':''}>`}</label>`).join('')}<div class="row" style="margin-top:10px"><button class="on">Salva</button><button type="button" data-a="close">Annulla</button></div></form>`;
 if(!$('dlg').open)$('dlg').showModal()}
