@@ -1,6 +1,6 @@
 // Service worker: l'app si apre anche offline, ma prima chiede sempre la versione nuova (come Backlog).
-const CACHE = 'scheda-v1';
-const FILES = ['./', 'index.html', 'manifest.json', 'apple-touch-icon.png', 'favicon.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'scheda-v2';
+const FILES = ['./', 'index.html', 'enc.js', 'manifest.json', 'apple-touch-icon.png', 'favicon.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   // cancella solo le vecchie cache di questa app: sullo stesso indirizzo c'è anche Backlog

@@ -15,7 +15,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding-bottom:70px}
 header{padding:10px 12px;max-width:1000px;margin:auto}
-nav{position:sticky;top:0;background:var(--bg);display:flex;gap:4px;overflow-x:auto;padding:6px 12px;z-index:2;justify-content:safe center;border-bottom:1px solid var(--line)}
+nav{flex-wrap:wrap;position:sticky;top:0;background:var(--bg);display:flex;gap:4px;overflow-x:auto;padding:6px 12px;z-index:2;justify-content:safe center;border-bottom:1px solid var(--line)}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer}
 button.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
 input,textarea,select{font:inherit;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 8px}
@@ -48,6 +48,15 @@ dialog .back{margin-bottom:10px}
 #sync{display:block;margin:0 auto 8px;font-size:12px;padding:3px 12px;border-radius:14px}
 #sync.ko{border:2px solid #d97706}
 .grp{display:block;margin-top:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--acc)}
+.enc{max-width:820px;margin-inline:auto}
+.enc input{margin-bottom:10px}
+.enc details{border-bottom:1px solid var(--line)}
+.enc summary{cursor:pointer;padding:12px 2px;font-weight:700;font-size:16px}
+.enc summary small{color:var(--mut);font-weight:400;margin-left:6px}
+.enc .eb{padding:0 0 8px 12px}
+.voce{display:block;width:100%;text-align:left;margin:4px 0}
+.voce small{color:var(--mut)}
+.desc h3.sez{margin:14px 0 8px;border-bottom:2px solid var(--acc);color:var(--acc);font-size:14px;text-transform:uppercase}
 .desc{margin:14px 0;font-size:17px;line-height:1.6;overflow-wrap:break-word}
 .desc p{margin:0 0 .8em;white-space:pre-wrap}
 .dc{white-space:nowrap;color:var(--acc)}
@@ -556,8 +565,52 @@ for(const s of[...(a?.s||[]),...(b?.s||[])])if(!gone.has(s.i))m.set(s.i,s);
 out[id]={mt:top.mt,title:top.title,paper:top.paper,s:[...m.values()].sort((p,q)=>p.i<q.i?-1:1),x}}return out};
 })();
 const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas></section>`;
+const BUILDV='1798043770';
+// ---------- Enciclopedia ----------
+// Il catalogo è già nell'app; regole, glossario e mostri arrivano da enc.js, caricato a parte.
+let encLoad=null,encOpen=new Set,encQuery='',encCache=null;
+function loadEnc(){return encLoad||(encLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='enc.js?v='+BUILDV;s.onload=()=>{if(!window.ENC){encLoad=null;return no()}encCache=null;ok()};s.onerror=()=>{encLoad=null;s.remove();no()};document.head.append(s)}))}
+function encCats(){if(encCache)return encCache;const C=CATALOG,E=window.ENC||{};
+const by=(list,key)=>{const m=new Map;for(const x of list){const g=key(x);if(!m.has(g))m.set(g,[]);m.get(g).push(x)}return[...m]};
+const az=l=>[...l].sort((a,b)=>a.name.localeCompare(b.name,'it'));
+const flat=(label,k,l)=>({label,k,groups:[['',l]]});
+const letters=(label,l)=>({label,k:'enc',groups:by(az(l),x=>x.name[0].toUpperCase())});
+const isMagic=x=>/^(Oggetto meraviglioso|Arma[ ,]|Armatura[ ,].*(comune|raro|leggendario|artefatto)|Anello|Bacchetta|Bastone|Pergamena|Pozione|Verga)/.test(x.desc||'');
+const isArmor=x=>/^Classe Armatura:/.test(x.desc||'');
+const out=[
+{label:'Incantesimi',k:'spells',groups:by(az(C.spells||[]).sort((a,b)=>a.level-b.level),x=>x.level?'Livello '+x.level:'Trucchetti')},
+{label:'Privilegi di classe',k:'features',groups:by((C.features||[]).filter(x=>!/Supplica/.test(x.source)),x=>String(x.source||'').replace(/ \d+$/,'')||'Altro')},
+flat('Suppliche occulte','features',az((C.features||[]).filter(x=>/Supplica/.test(x.source)))),
+flat('Talenti','feats',az(C.feats||[])),
+flat('Specie','traits',az(C.traits||[])),
+flat('Armi','weapons',az(C.weapons||[])),
+flat('Armature','items',(C.items||[]).filter(isArmor)),
+flat('Equipaggiamento','items',az((C.items||[]).filter(x=>!isArmor(x)&&!isMagic(x)))),
+{label:'Oggetti magici',k:'items',groups:by(az((C.items||[]).filter(x=>!isArmor(x)&&isMagic(x))),x=>x.name[0].toUpperCase())}];
+for(const[name,l]of Object.entries(E)){if(name=='Mostri'||name=='Animali')out.push(letters(name,l));else out.push(flat(name,'enc',name=='Condizioni'||name=='Glossario delle regole'?az(l):l))}
+return encCache=out.filter(c=>c.groups.some(g=>g[1].length))}
+const encBtn=(c,x,cat,extra='')=>`<button type="button" class="voce" data-a="enc" data-c="${c}" data-g="${cat.g}" data-i="${cat.i}">${esc(x.name)}${extra?` <small>${esc(extra)}</small>`:''}</button>`;
+function encBody(key){const[c,g]=key.split('.').map(Number),cat=encCats()[c];
+if(g===undefined&&cat.groups.length>1)return cat.groups.map(([n,l],j)=>encDet(c+'.'+j,n,l.length)).join('');
+const j=g??0;return cat.groups[j][1].map((x,i)=>encBtn(c,x,{g:j,i})).join('')}
+const encDet=(key,label,n)=>`<details data-e="${key}" ${encOpen.has(key)?'open':''}><summary>${esc(label)} <small>${n}</small></summary><div class="eb">${encOpen.has(key)?encBody(key):''}</div></details>`;
+function encList(){const q=encQuery.trim().toLowerCase();
+if(q.length>1){const hit=[];encCats().forEach((c,ci)=>c.groups.forEach(([,l],g)=>l.forEach((x,i)=>{const n=x.name.toLowerCase();if(n.includes(q))hit.push({rank:n.startsWith(q)?0:1,n,h:encBtn(ci,x,{g,i},c.label)})})));
+hit.sort((a,b)=>a.rank-b.rank||a.n.localeCompare(b.n,'it'));
+return hit.length?hit.slice(0,80).map(o=>o.h).join('')+(hit.length>80?`<p>Altri ${hit.length-80} risultati: scrivi qualche lettera in più.</p>`:''):'<p>Nessuna voce con questo nome.</p>'}
+return encCats().map((c,i)=>encDet(String(i),c.label,c.groups.reduce((s,g)=>s+g[1].length,0))).join('')}
+function pageEnc(){if(!window.ENC)loadEnc().then(()=>{const l=document.getElementById('elist');if(l)l.innerHTML=encList()},()=>toast('Regole e mostri non caricati: serve la rete la prima volta'));
+return `<section class="enc"><h2>Enciclopedia</h2><input id="eq" type="search" placeholder="Cerca una voce del manuale" aria-label="Cerca nel manuale" autocomplete="off" value="${esc(encQuery)}"><div id="elist">${encList()}</div></section>`}
+document.addEventListener('toggle',e=>{const d=e.target,key=d.dataset&&d.dataset.e;if(key===undefined)return;if(d.open){encOpen.add(key);const b=d.lastElementChild;if(!b.childElementCount)b.innerHTML=encBody(key)}else encOpen.delete(key)},true);
+document.addEventListener('input',e=>{if(e.target.id!='eq')return;encQuery=e.target.value;document.getElementById('elist').innerHTML=encList()});
+function encRef(c,g,i){const cat=encCats()[c],x=cat.groups[g][1][i];return{k:cat.k,name:x.name,cat:x,label:cat.label}}
+// testo di regole e schede dei mostri: un paragrafo per riga, con titoletti e nomi dei tratti in evidenza
+function encDesc(t,self){const rich=v=>linkify(esc(v),self).replace(/\b(\d+d\d+(\s?[+−-]\s?\d+)?)\b/g,'<b class="dc">$1</b>');
+return String(t).split('\n').map(l=>{if(/^(Tratti|Azioni|Azioni bonus|Reazioni|Azioni leggendarie)$/.test(l))return `<h3 class="sez">${l}</h3>`;
+const m=l.match(/^([A-ZÀ-Ù][^.:·]{1,48}?(?: \([^)]*\))?)\. (.*)$/)||l.match(/^(CA|PF|Velocità|Sensi|Lingue|GS|Abilità|Immunità|Resistenze|Vulnerabilità|Attrezzatura|Iniziativa) (.*)$/);
+return m?`<p><strong>${esc(m[1])}${/^(CA|PF|Velocità|Sensi|Lingue|GS|Abilità|Immunità|Resistenze|Vulnerabilità|Attrezzatura|Iniziativa)$/.test(m[1])?'':'.'}</strong> ${rich(m[2])}</p>`:`<p>${rich(l)}</p>`}).join('')}
 const VIEWS={
-Scheda:page1,Storia:page2,Incantesimi:page3,Imp:pageImp,Appunti:pageNotes,
+Scheda:page1,Storia:page2,Incantesimi:page3,Imp:pageImp,Appunti:pageNotes,Enciclopedia:pageEnc,
 Dati:()=>optBox()+syncBox()+box('Personaggi',`<div class="row"><button data-a="new">Nuovo personaggio</button><button data-a="silas">Aggiungi una copia di Silas dal PDF</button><button data-a="reset">Elimina il personaggio aperto</button></div>`)
 +box('Salva o trasferisci la scheda',`<p>Copia di riserva della scheda aperta: copia il testo e conservalo, oppure importane uno.</p><textarea id="json">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Copia</button><button data-a="import">Importa dal riquadro</button></div>`)};
 
@@ -576,7 +629,8 @@ function targets(){const m=new Map,add=(name,t)=>{const key=esc(String(name||'')
 // prima le voci del personaggio, poi il resto del regolamento
 for(const k of['spells','features','traits','feats','items'])(S[k]||[]).forEach(x=>add(x.name,{k,name:x.name}));
 for(const k of['spells','feats','features','traits'])(CATALOG[k]||[]).forEach(x=>add(x.name,{k,name:x.name,cat:x}));
-Object.keys(SK).forEach(n=>add(n,{k:'skill',name:n}));return m}
+Object.keys(SK).forEach(n=>add(n,{k:'skill',name:n}));
+(window.ENC?.Condizioni||[]).forEach(x=>add(x.name,{k:'enc',name:x.name,cat:x,label:'Condizione'}));return m}
 // i nomi di una sola parola (Guida, Luce, Storia...) si collegano solo se il testo li introduce come incantesimo, talento o abilità
 const CUE={spells:/(lanci\S* |incantesim[oi] |trucchett[oi]:? )$/i,feats:/talento $/i,features:/(privilegio|supplica) $/i,traits:/tratto $/i,items:/oggetto $/i,skill:/(\(|competenza in |abilità )$/i};
 function linkify(h,self){const m=targets();m.delete(esc(self||'').toLowerCase());
@@ -584,15 +638,16 @@ const names=[...m.keys()].sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?
 return h.replace(new RegExp(`(^|[^${LETTER}])(${names.join('|')})(?![${LETTER}])`,'gi'),(all,pre,name,at,str)=>{const t=m.get(name.toLowerCase());
 // "una folata di vento" è una frase qualunque, non il nome dell'incantesimo
 if(/\bun[ao]? $/i.test(str.slice(Math.max(0,at-6),at)+pre))return all;
-if(!/[ -]/.test(name)&&!CUE[t.k].test(str.slice(Math.max(0,at-30),at)+pre))return all;
+if(!/[ -]/.test(name)&&CUE[t.k]&&!CUE[t.k].test(str.slice(Math.max(0,at-30),at)+pre))return all;
 refs.push(t);return `${pre}<a class="ref" href="#" data-a="ref" data-r="${refs.length-1}">${name}</a>`})}
 const backBtn=()=>trail.length?'<button data-a="back" class="back">← Indietro</button>':'';
 function showRef(t){const d=$('dlg'),head=n=>`${backBtn()}<div class="dhead"><h2>${esc(n)}</h2><button data-a="close" aria-label="Chiudi">✕</button></div>`;
 if(t.k=='skill'){const a=SK[t.name],b=bonus(t.name,a);here=()=>showRef(t);
 d.innerHTML=`${head(t.name)}<p class="sub">Abilità basata su ${AB[a]}</p><div class="stats"><div class="wide"><small>Il tuo bonus</small><span>${sg(b)}</span></div></div><div class="row" style="margin-top:14px"><button class="on" data-a="d20" data-n="${esc(t.name)}" data-b="${b}">Tira ${esc(t.name)}</button></div>`}
 else{const i=(S[t.k]||[]).findIndex(x=>x.name==t.name);if(i>=0)return open_(t.k,i);const x=t.cat;if(!x)return;here=()=>showRef(t);
-const top=t.k=='spells'?spellHead(x):x.source?`<p class="sub">${esc(x.source)}</p>`:'';
-d.innerHTML=`${head(x.name)}${top}<div class="desc">${fmtDesc(x.desc||'',x.name)}</div>`}
+const sub=t.k=='enc'?[t.label,x.group!=x.name&&x.group].filter(Boolean).join(' · '):x.source||(t.k=='weapons'?`Arma · ${x.dmg} ${x.type}`:x.weight?'Peso: '+x.weight:'');
+const top=t.k=='spells'?spellHead(x):sub?`<p class="sub">${esc(sub)}</p>`:'';
+d.innerHTML=`${head(x.name)}${top}<div class="desc">${t.k=='enc'?encDesc(x.desc,x.name):fmtDesc(x.desc||'',x.name)}</div>`}
 if(!d.open)d.showModal();d.scrollTop=0}
 function fmtDesc(t,self){
 const UP=/(Utilizzo di uno slot incantesimo di livello superiore\.|Trucchetto potenziato\.|Con uno slot di livello superiore,)/;
@@ -621,6 +676,7 @@ if(!$('dlg').open)$('dlg').showModal()}
 $('dlg').addEventListener('close',()=>{trail=[]});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const{a,n,k}=t.dataset,i=+t.dataset.i,b=+t.dataset.b,x=k&&S[k][i];
 if(a=='ref'){e.preventDefault();trail.push(here);return showRef(refs[+t.dataset.r])}
+else if(a=='enc'){trail=[];return showRef(encRef(+t.dataset.c,+t.dataset.g,i))}
 else if(a=='back'){const f=trail.pop();return f&&f()}
 else if(a=='tab'){tab=n;popClose()}
 else if(a=='d20')return d20(n,b);
@@ -718,7 +774,7 @@ if(!list.length)list=[Object.assign(blank(),{id:newId(),mt:0})];
 const cur=DB.list[DB.cur].id,before=JSON.stringify([DB.list,DB.notes]);DB.notes=notesMerge(remote.notes,del);
 DB.deleted=del;DB.list=list;for(const k in sigs)delete sigs[k];const i=list.findIndex(c=>c.id==cur);load(i<0?0:i);
 return JSON.stringify([DB.list,DB.notes])!=before}
-function refresh(){if(tab=='Appunti'){stale=false;return notesRefresh()}const a=document.activeElement;if($('dlg').open||a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){stale=true;return}stale=false;render()}
+function refresh(){if(tab=='Enciclopedia'){stale=false;return}if(tab=='Appunti'){stale=false;return notesRefresh()}const a=document.activeElement;if($('dlg').open||a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){stale=true;return}stale=false;render()}
 async function syncNow(){if(!SY.token)return;if(syncing){again=true;return}syncing=true;
 try{if(!SY.gist){let hit;for(let p=1;p<=5&&!hit;p++){const l=await gh('/gists?per_page=100&page='+p);hit=l.find(x=>x.files&&x.files[FILE]);if(l.length<100)break}
 if(!hit)hit=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Scheda D&D – sincronizzazione',public:false,files:{[FILE]:{content:JSON.stringify(payload())}}})});
@@ -780,8 +836,9 @@ let last=0;const tick=t=>{requestAnimationFrame(tick);if(OPT.skin!='warlock'||t-
 g.clearRect(0,0,w,h);for(const f of F){f.y=(f.y-f.v+1)%1;const x=f.x*w+Math.sin(t/1100+f.p)*18,y=f.y*h,c=f.green?'74,222,128':'192,132,252';
 g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=9;
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
+setTimeout(()=>loadEnc().catch(()=>{}),600);
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798043233';
+const BUILD='1798043770';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
