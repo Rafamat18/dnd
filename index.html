@@ -563,6 +563,21 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape')popClose();else if(e.
 render();
 save();
 syncNow();
+
+// aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
+const BUILD='1798032566';
+if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
+if(v==BUILD||sessionStorage.getItem('dnd-upd')==v)return;
+// non interrompe mentre si scrive o è aperta una finestra
+if(document.querySelector('dialog[open]')||/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return
+sessionStorage.setItem('dnd-upd',v);location.reload()}catch(e){}};
+update();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')update()});
+addEventListener('pageshow',e=>{if(e.persisted)update()});
+setInterval(()=>{if(document.visibilityState=='visible')update()},30000);
+}
 </script>
 </body>
 </html>
