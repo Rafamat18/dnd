@@ -141,6 +141,7 @@ body.dnd::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-
 .dnd nav{background:linear-gradient(#3b1710,#24100a);border-bottom:3px solid #c9a24b;box-shadow:0 4px 14px #000a}
 .dnd nav button{background:none;border-color:#8d6c33;color:#f0d99a;box-shadow:none;font-size:13px}
 .dnd nav button.on{background:linear-gradient(#e8c977,#b08a35);color:#2a1406}
+.dnd #toast{background:#2e1c0d;color:#f6e7bd;border:1px solid #c9a24b}
 .dnd footer{color:#e6d3a6!important;text-shadow:0 1px 2px #000}
 /* tema natalizio */
 body.xmas{--bg:#0d2b4a;--card:#fffaf0;--ink:#16351f;--mut:#5d6b60;--line:#d8c7a4;--acc:#b5121b;--on:#fff;color:var(--ink);background:#0b2545;font-family:'EB Garamond',Georgia,serif;font-size:16px;color-scheme:light}
@@ -646,6 +647,9 @@ else if(a=='long'){S.f.hp=num('hpmax');S.f.temp=0;S.f.hdspent=0;S.used={};S.deat
 else if(a=='syncon'){const v=$('token').value.trim();if(!v)return toast('Incolla prima il codice');SY={token:v};saveSY();render();return syncNow()}
 else if(a=='syncoff'){SY={};saveSY()}
 else if(a=='syncnow')return syncNow();
+else if(a=='force'||a=='restore'){if(!t.dataset.armed){t.dataset.armed=1;t.textContent=a=='force'?'Confermi? Gli altri verranno sostituiti':'Confermi? Torna la versione di prima, ovunque';return}
+if(a=='restore'){const old=readBackup();if(!old)return;save(true);adopt(old)}
+SY.push=true;saveSY();render();return syncNow()}
 else if(a=='copy'){const j=$('json');j.select();if(navigator.clipboard)navigator.clipboard.writeText(j.value).then(()=>toast('Copiata'),()=>toast('Selezionata: copiala a mano'));return}
 else if(a=='import'){try{const d=JSON.parse($('json').value);if(!d.f||!Array.isArray(d.spells))throw 0;S=Object.assign(blank(),d,{id:S.id,mt:S.mt});toast('Scheda importata')}catch(e){return toast('Testo non valido')}}
 else if(a=='reset'){if(t.textContent!='Confermi?'){t.textContent='Confermi?';return}DB.deleted[S.id]=Date.now();DB.list.splice(DB.cur,1);if(!DB.list.length)DB.list.push(Object.assign(blank(),{id:newId(),mt:0}));load(0);schedule()}
@@ -671,7 +675,7 @@ async function gh(path,opts={}){const r=await fetch('https://api.github.com'+pat
 if(r.status==401)throw new Error('Codice di accesso non valido o scaduto');
 if(r.status==403||r.status==404)throw new Error('Il codice non ha il permesso "gist", o il gist non esiste più');
 if(!r.ok)throw new Error('GitHub ha risposto '+r.status);return r.json()}
-const payload=()=>({app:'dnd',v:1,list:DB.list.filter(c=>c.mt>0||c.id=='silas'),deleted:DB.deleted,notes:notesMerge(null,DB.deleted)});
+const payload=()=>({app:'dnd',v:1,list:DB.list.filter(c=>c.mt>0||c.id=='silas'),deleted:DB.deleted,notes:notesMerge(null,DB.deleted),force:DB.force});
 // unione voce per voce. Ogni modifica segna la sua ora in c.t: vince la più recente, voce per voce.
 // Non serve sapere cosa ha visto l'altro dispositivo: anche un salvataggio sovrascritto torna al controllo dopo.
 const MAPS=['f','prof','slots','used','death'],LISTS=['spells','weapons','items','features','traits','feats'];
@@ -687,6 +691,14 @@ for(const k of MAPS){const o={};for(const n of new Set([...Object.keys(l[k]||{})
 for(const k of LISTS){const L=byName(l[k]),R=byName(r[k]),o=[];for(const n of new Set([...(newer?R:L).keys(),...(newer?L:R).keys()])){const v=choose(k+':'+n,L.get(n),R.get(n));if(v!==undefined)o.push(v)}out[k]=o}
 if(Object.keys(t).length)out.t=Object.fromEntries(Object.entries(t).sort());
 out.mt=Math.max(l.mt,r.mt);if(sig(out)!=sig(r)&&sig(out)!=sig(l))out.mt=Date.now();return out}
+// "Usa questa versione ovunque": DB.force è l'ora dell'ultima imposizione. Chi ha un'ora più vecchia adotta la copia online senza unire.
+const BACKUP='dnd-backup';
+const readBackup=()=>{try{return JSON.parse(localStorage.getItem(BACKUP))}catch(e){return null}};
+const backup=d=>{try{if(d&&d.list&&d.list.length)localStorage.setItem(BACKUP,JSON.stringify({at:Date.now(),list:d.list,notes:d.notes||{},deleted:d.deleted||{}}))}catch(e){}};
+function adopt(d){const cur=DB.list[DB.cur].id;DB.list=(d.list||[]).map(c=>fix(Object.assign(blank(),c)));
+if(!DB.list.length)DB.list=[Object.assign(blank(),{id:newId(),mt:0})];
+DB.notes=JSON.parse(JSON.stringify(d.notes||{}));DB.deleted={...(d.deleted||{})};for(const k in sigs)delete sigs[k];
+const i=DB.list.findIndex(c=>c.id==cur);load(i<0?0:i)}
 function merge(remote){const del={...DB.deleted};for(const[k,v]of Object.entries(remote.deleted||{}))del[k]=Math.max(v,del[k]||0);
 const map=new Map(DB.list.map(c=>[c.id,c])),extra=[];
 for(const r of (remote.list||[]).map(fix)){const l=map.get(r.id);
@@ -708,10 +720,16 @@ if(!hit)hit=await gh('/gists',{method:'POST',body:JSON.stringify({description:'S
 SY.gist=hit.id}
 const g=await gh('/gists/'+SY.gist),f=g.files&&g.files[FILE];let remote={};
 if(f){const text=f.truncated?await(await fetch(f.raw_url,{cache:'no-store'})).text():f.content;remote=JSON.parse(text)}
-const changed=merge(remote);save(true);
+const rf=remote.force||0,lf=DB.force||0,mine=!!SY.push;let changed=false;
+if(mine){if(f)backup(remote);DB.force=Date.now()}
+else if(rf>lf){save(true);backup(payload());DB.force=rf;adopt(remote);changed=true;toast('Ricevuta la versione scelta da un altro dispositivo')}
+// lf>rf: un dispositivo che non sapeva dell'imposizione ha sovrascritto la copia online, la si ripristina
+else if(!(f&&lf>rf))changed=merge(remote);
+save(true);
 const out=JSON.stringify(payload());
-if(!f||out!=JSON.stringify({app:'dnd',v:1,list:remote.list,deleted:remote.deleted,notes:remote.notes}))await gh('/gists/'+SY.gist,{method:'PATCH',body:JSON.stringify({files:{[FILE]:{content:out}}})});
-SY.last=Date.now();SY.err='';syncLabel();if(changed||tab=='Dati')refresh()}
+if(!f||out!=JSON.stringify({app:'dnd',v:1,list:remote.list,deleted:remote.deleted,notes:remote.notes,force:remote.force}))await gh('/gists/'+SY.gist,{method:'PATCH',body:JSON.stringify({files:{[FILE]:{content:out}}})});
+if(mine){delete SY.push;toast('Fatto: la versione di questo dispositivo ora vale ovunque')}
+SY.last=Date.now();SY.err='';syncLabel();if(changed||mine||tab=='Dati'&&!document.querySelector('[data-armed]'))refresh()}
 catch(e){SY.err=e.message=='Failed to fetch'?'GitHub non raggiungibile da qui':e.message;if(SY.err!=lastErr)toast('Sincronizzazione: '+SY.err);lastErr=SY.err;syncLabel();if(tab=='Dati')refresh()}
 finally{saveSY();syncing=false;if(again){again=false;schedule()}}}
 // anche con l'app aperta controlla le modifiche fatte altrove
@@ -721,7 +739,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 window.addEventListener('online',()=>syncNow());
 document.addEventListener('focusout',()=>setTimeout(()=>{if(stale)refresh()},100));
 const syncBox=()=>box('Sincronizzazione tra dispositivi',SY.token
-?`<p><small>Archivio ${esc((SY.gist||'').slice(-6))}: deve essere uguale su tutti i dispositivi.</small></p><p>Attiva. ${SY.err?'<b>Errore: '+esc(SY.err)+'</b>':SY.last?'Ultima sincronizzazione: '+new Date(SY.last).toLocaleString('it-IT'):'In corso…'}</p><div class="row"><button data-a="syncnow">Sincronizza ora</button><button data-a="syncoff">Scollega questo dispositivo</button></div>`
+?`<p><small>Archivio ${esc((SY.gist||'').slice(-6))}: deve essere uguale su tutti i dispositivi.</small></p><p>Attiva. ${SY.err?'<b>Errore: '+esc(SY.err)+'</b>':SY.last?'Ultima sincronizzazione: '+new Date(SY.last).toLocaleString('it-IT'):'In corso…'}</p><div class="row"><button data-a="syncnow">Sincronizza ora</button><button data-a="syncoff">Scollega questo dispositivo</button></div>
+<p style="margin-top:14px">Le versioni non coincidono? Apri il dispositivo con quella giusta e imponila: schede e appunti di <b>questo</b> dispositivo sostituiscono quelli degli altri, poi la sincronizzazione riprende da sola.</p>
+<div class="row"><button data-a="force" class="on">${SY.push?'Invio in attesa: riprova':'Usa questa versione ovunque'}</button>${readBackup()?`<button data-a="restore">Recupera la versione sostituita (${new Date(readBackup().at).toLocaleString('it-IT',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})})</button>`:''}</div>`
 :`<p><b>Non attiva su questo dispositivo:</b> le modifiche restano solo qui.</p><p>Incolla il codice di accesso GitHub con il permesso <b>gist</b> (lo stesso metodo di Backlog). Va fatto una volta su ogni dispositivo.</p><div class="row" style="flex-wrap:nowrap"><input id="token" type="password" autocomplete="off" placeholder="Codice di accesso"><button data-a="syncon">Attiva</button></div><p><a href="https://github.com/settings/tokens/new?scopes=gist&description=Scheda%20D%26D" target="_blank" rel="noopener" style="color:var(--acc)">Crea un codice su GitHub</a></p>`);
 
 // ---------- Menu più/meno per i valori numerici ----------
@@ -756,7 +776,7 @@ g.clearRect(0,0,w,h);for(const f of F){f.y=(f.y-f.v+1)%1;const x=f.x*w+Math.sin(
 g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shadowColor=`rgb(${c})`;g.shadowBlur=9;
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798039671';
+const BUILD='1798040008';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
