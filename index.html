@@ -57,6 +57,10 @@ dialog .back{margin-bottom:10px}
 .voce{display:block;width:100%;text-align:left;margin:4px 0}
 .voce small{color:var(--mut)}
 .desc h3.sez{margin:14px 0 8px;border-bottom:2px solid var(--acc);color:var(--acc);font-size:14px;text-transform:uppercase}
+#pmenu{position:fixed;z-index:6;display:flex;flex-direction:column;gap:8px;align-items:center;padding:10px;border-radius:18px;background:var(--card);color:var(--ink);border:2px solid var(--acc);box-shadow:0 8px 28px #0009;-webkit-user-select:none;user-select:none;max-width:calc(100vw - 16px)}
+#pmenu div{display:flex;gap:6px;justify-content:center}
+#pmenu .ink{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid #0004}
+#pmenu .ink.sel{outline:3px solid var(--acc);outline-offset:2px}
 .desc{margin:14px 0;font-size:17px;line-height:1.6;overflow-wrap:break-word}
 .desc p{margin:0 0 .8em;white-space:pre-wrap}
 .dc{white-space:nowrap;color:var(--acc)}
@@ -523,11 +527,22 @@ const at=e=>{const r=cv.getBoundingClientRect();return[r1((e.clientX-r.left)*W/r
 const smooth=p=>(sm=[sm[0]+(p[0]-sm[0])*.45,sm[1]+(p[1]-sm[1])*.45,sm[2]+(p[2]-sm[2])*.2]).map(r1);
 function erase([x,y]){const n=notes()[cur];if(!n)return;const hit=n.s.filter(s=>{const R=14+s.w*(s.c==5?3.5:1),p=s.p;for(let i=0;i<p.length;i+=3){const j=Math.min(i+3,p.length-3),dx=p[j]-p[i],dy=p[j+1]-p[i+1],t=Math.max(0,Math.min(1,((x-p[i])*dx+(y-p[i+1])*dy)/(dx*dx+dy*dy||1)));if(Math.hypot(x-p[i]-t*dx,y-p[i+1]-t*dy)<R)return true}return false});
 if(!hit.length)return;n.s=n.s.filter(s=>!hit.includes(s));n.x.push(...hit.map(s=>s.i));live.gone.push(...hit);redraw()}
+// menu rapido: punta ferma per mezzo secondo (Safari non passa alle pagine il doppio tocco né la stretta della Pencil)
+let hold=0,start=null;
+const unhold=()=>{clearTimeout(hold);hold=0};
+const closeMenu=()=>document.getElementById('pmenu')?.remove();
+function openMenu(x,y){closeMenu();const m=document.createElement('div');m.id='pmenu';m.setAttribute('role','menu');
+const b=(a,v,l,on)=>`<button type="button" data-nb="${a}" data-v="${v}" class="${on?'on':''}">${l}</button>`;
+m.innerHTML=`<div>${INK.map((c,i)=>`<button type="button" class="ink${tool=='pen'&&color==i?' sel':''}" data-nb="color" data-v="${i}" style="background:${c}" aria-label="${NAMES[i]}"></button>`).join('')}</div><div>${[[2,'Fine'],[3,'Media'],[6,'Grossa']].map(([v,l])=>b('size',v,l,size==v)).join('')}</div><div>${b('eraser','','Gomma',tool=='eraser')}${b('undo','','↶ Annulla')}${b('close','','✕')}</div>`;
+document.body.append(m);const r=m.getBoundingClientRect();
+m.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x-r.width/2))+'px';m.style.top=(y-r.height-24>8?y-r.height-24:Math.min(innerHeight-r.height-8,y+24))+'px'}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#pmenu'))closeMenu()},true);
 function down(e){if(drawing||e.button>0||(e.pointerType=='touch'&&!fingerOn()))return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}drawing=true;pid=e.pointerId;document.activeElement?.blur?.();
-const p=at(e);if(tool=='eraser'){live={c:0,w:0,p:[-99,-99,0],gone:[]};erase(p)}else{sm=[...p];live={i:uid(),c:color,w:size,p};show()}}
-function move(e){if(!drawing||e.pointerId!=pid)return;e.preventDefault();const list=e.getCoalescedEvents?.();for(const ev of list&&list.length?list:[e]){const p=at(ev);
+const p=at(e);start=[e.clientX,e.clientY];unhold();hold=setTimeout(()=>{if(!drawing||(tool=='eraser'&&live.gone.length))return;drawing=false;live=null;show();openMenu(...start)},500);
+if(tool=='eraser'){live={c:0,w:0,p:[-99,-99,0],gone:[]};erase(p)}else{sm=[...p];live={i:uid(),c:color,w:size,p};show()}}
+function move(e){if(!drawing||e.pointerId!=pid)return;e.preventDefault();if(hold&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>7)unhold();const list=e.getCoalescedEvents?.();for(const ev of list&&list.length?list:[e]){const p=at(ev);
 if(tool=='eraser')erase(p);else{const f=smooth(p),q=live.p,n=q.length;if(Math.hypot(f[0]-q[n-3],f[1]-q[n-2])>=1.2)q.push(...f)}}if(tool!='eraser')show()}
-function up(e){if(!drawing||e.pointerId!=pid)return;drawing=false;const s=live;live=null;
+function up(e){if(!drawing||e.pointerId!=pid)return;unhold();drawing=false;const s=live;live=null;
 if(tool=='eraser'){if(s.gone.length){undo.push({page:cur,back:s.gone});touched()}return}
 // il filtro resta un filo indietro: il tratto finisce dove si è alzata la penna
 if(e.type=='pointerup'){const p=at(e),q=s.p,n=q.length;if(Math.hypot(p[0]-q[n-3],p[1]-q[n-2])>=1.2)q.push(p[0],p[1],r1(sm[2]))}
@@ -540,7 +555,7 @@ el.innerHTML=`<div class="row">${INK.map((c,i)=>`<button type="button" class="in
 <div class="row">${[[2,'Fine'],[3,'Media'],[6,'Grossa']].map(([v,l])=>b('size',v,l,size==v)).join('')}${b('eraser','','Gomma',tool=='eraser')}${b('undo','','↶ Annulla')}</div>
 <div class="row">${b('prev','','◀',0,'aria-label="Pagina precedente"')}<span class="pn">${pos} / ${tot}</span>${b('next','','▶',0,'aria-label="Pagina successiva"')}${b('new','','+ Pagina')}${b('paper','',PAPER[page().paper])}${b('del','',armed?'Confermi?':'Elimina',armed)}${b('finger','',fingerOn()?'Dito: scrive':'Dito: scorre',0)}</div>`;
 const t=document.getElementById('ntitle');if(t&&document.activeElement!=t)t.value=page().title;if(cv)cv.style.touchAction=fingerOn()?'none':'pan-y pinch-zoom'}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-nb]');if(!t)return;const a=t.dataset.nb,v=+t.dataset.v,list=ids();let i=list.indexOf(cur);if(i<0)i=list.length;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-nb]');if(!t)return;const a=t.dataset.nb,v=+t.dataset.v,list=ids();closeMenu();if(a=='close')return;let i=list.indexOf(cur);if(i<0)i=list.length;
 if(a!='del')armed=0;
 if(a=='color'){color=v;tool='pen'}else if(a=='size'){size=v;tool='pen'}else if(a=='eraser')tool=tool=='eraser'?'pen':'eraser';else if(a=='undo')return back();
 else if(a=='prev'||a=='next'){const j=i+(a=='next'?1:-1);if(j<0||j>=list.length)return toast(a=='next'?'Ultima pagina: usa + Pagina':'Sei alla prima pagina');cur=list[j];remember()}
@@ -550,9 +565,9 @@ else if(a=='del'){if(!notes()[cur])return;if(!armed){armed=1;bar();return}armed=
 else if(a=='finger'){OPT.finger=!fingerOn();try{localStorage.setItem('dnd-opts',JSON.stringify(OPT))}catch(x){}}
 bar();redraw()});
 document.addEventListener('input',e=>{if(e.target.id!='ntitle')return;own().title=e.target.value;touched()});
-function mount(){const el=document.getElementById('pad');if(!el){cv=null;drawing=false;live=null;return}if(el===cv)return;cv=el;g=cv.getContext('2d');base=document.createElement('canvas');bg=base.getContext('2d');drawing=false;live=null;armed=0;
+function mount(){const el=document.getElementById('pad');if(!el){cv=null;drawing=false;live=null;unhold();closeMenu();return}if(el===cv)return;cv=el;g=cv.getContext('2d');base=document.createElement('canvas');bg=base.getContext('2d');drawing=false;live=null;armed=0;
 if(!notes()[cur]){const l=ids();cur=l[l.length-1]||''}
-const fit=()=>{const w=Math.round(cv.getBoundingClientRect().width*Math.min(2,devicePixelRatio||1));if(!w||w==cv.width)return;cv.width=base.width=w;cv.height=base.height=Math.round(w*H/W);redraw()};
+const fit=()=>{if(!cv)return;const w=Math.round(cv.getBoundingClientRect().width*Math.min(2,devicePixelRatio||1));if(!w||w==cv.width)return;cv.width=base.width=w;cv.height=base.height=Math.round(w*H/W);redraw()};
 cv.onpointerdown=down;cv.onpointermove=move;cv.onpointerup=cv.onpointercancel=up;cv.oncontextmenu=e=>e.preventDefault();
 // iPad: la penna non deve far scorrere la pagina, il dito sì
 for(const ev of['touchstart','touchmove'])cv.addEventListener(ev,e=>{if(fingerOn()||[...e.changedTouches].some(t=>t.touchType=='stylus'))e.preventDefault()},{passive:false});
@@ -564,8 +579,8 @@ for(const id of[...new Set([...Object.keys(mine),...Object.keys(theirs)])].sort(
 for(const s of[...(a?.s||[]),...(b?.s||[])])if(!gone.has(s.i))m.set(s.i,s);
 out[id]={mt:top.mt,title:top.title,paper:top.paper,s:[...m.values()].sort((p,q)=>p.i<q.i?-1:1),x}}return out};
 })();
-const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas></section>`;
-const BUILDV='1798043770';
+const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas><small>Menu rapido: tieni ferma la punta sul foglio per mezzo secondo.</small></section>`;
+const BUILDV='1798044265';
 // ---------- Enciclopedia ----------
 // Il catalogo è già nell'app; regole, glossario e mostri arrivano da enc.js, caricato a parte.
 let encLoad=null,encOpen=new Set,encQuery='',encCache=null;
@@ -838,7 +853,7 @@ g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shado
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 setTimeout(()=>loadEnc().catch(()=>{}),600);
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798043770';
+const BUILD='1798044265';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
