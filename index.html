@@ -77,6 +77,7 @@ dialog .back{margin-bottom:10px}
 .stato .bad{border:2px solid #d97706;font-weight:700}
 .mapbox{overflow:auto;max-height:72vh;border-radius:8px;background:#1d2f36;-webkit-overflow-scrolling:touch}
 .mapbox #pad{display:block;width:100%;max-width:none;aspect-ratio:1000/695;background:#1d2f36;border:0}
+.dado-scelta{flex-wrap:nowrap;align-items:center}.dado-scelta img{flex:none}
 .desc{margin:14px 0;font-size:17px;line-height:1.6;overflow-wrap:break-word}
 .desc p{margin:0 0 .8em;white-space:pre-wrap}
 .dc{white-space:nowrap;color:var(--acc)}
@@ -368,9 +369,12 @@ let OPT={anim:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('dnd-o
 const SKINS={dnd:['Tavolo da gioco','Legno, pergamena e ottone.'],xmas:['Natale','Neve, lucine, cappellini e renne.'],warlock:['Warlock','Buio, rune, occhi nell\'ombra e tentacoli di Hadar.'],kawaii:['Kawaii cringe','Mascotte chibi, cuoricini, rosa ovunque e frasi imbarazzanti. uwu'],classic:['Classico','La scheda semplice.']};
 if(!SKINS[OPT.skin])OPT.skin=OPT.theme===false?'classic':'dnd';
 const applyTheme=()=>{for(const k in SKINS)document.body.classList.toggle(k,OPT.skin==k)};applyTheme();
-document.addEventListener('change',e=>{const k=e.target.dataset.o;if(!k)return;OPT[k]=k=='skin'?e.target.value:e.target.checked;try{localStorage.setItem('dnd-opts',JSON.stringify(OPT))}catch(x){}applyTheme()});
+document.addEventListener('change',e=>{const k=e.target.dataset.o;if(!k)return;OPT[k]=k=='skin'||k=='dice'?e.target.value:e.target.checked;try{localStorage.setItem('dnd-opts',JSON.stringify(OPT))}catch(x){}applyTheme()});
 const optLine=(attrs,l,d)=>`<label class="row" style="padding:6px 0;flex-wrap:nowrap"><input ${attrs} style="width:20px;height:20px;flex:none"><span><b style="color:var(--ink);font-size:15px">${l}</b><br>${d}</span></label>`;
-const optBox=()=>box('Dadi',optLine(`type="checkbox" data-o="anim" ${OPT.anim?'checked':''}`,'Dadi animati','Il dado rotola sullo schermo e i bonus si sommano al risultato.'))+box('Tema',Object.entries(SKINS).map(([k,[l,d]])=>optLine(`type="radio" name="skin" data-o="skin" value="${k}" ${OPT.skin==k?'checked':''}`,l,d)).join(''));
+const DICE={auto:['Come il tema','Il dado prende i colori del tema che hai scelto.'],natale:['Natale','Facce rosse e verdi, neve, filo d\'oro e cappellino di Babbo Natale.']};
+const diceSkin=()=>DICE[OPT.dice]?OPT.dice:'auto';
+function diceBox(){return box('Skin dei dadi',Object.entries(DICE).map(([k,[l,d]])=>{const x=makeDie({s:20,v:20,skin:k},72);x.draw(1,0);return `<div class="row dado-scelta"><img src="${x.cv.toDataURL()}" alt="" width="72" height="72">${optLine(`type="radio" name="dice" data-o="dice" value="${k}" ${diceSkin()==k?'checked':''}`,l,d)}</div>`}).join(''))}
+const optBox=()=>box('Dadi',optLine(`type="checkbox" data-o="anim" ${OPT.anim?'checked':''}`,'Dadi animati','Il dado rotola sullo schermo e i bonus si sommano al risultato.'))+diceBox()+box('Tema',Object.entries(SKINS).map(([k,[l,d]])=>optLine(`type="radio" name="skin" data-o="skin" value="${k}" ${OPT.skin==k?'checked':''}`,l,d)).join(''));
 
 // ---------- Neve ----------
 // ---------- Skin kawaii ----------
@@ -430,15 +434,26 @@ const mm=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]))
 function makeDie(d,size){const so=solid(d.s),cv=document.createElement('canvas'),px=Math.min(2,window.devicePixelRatio||1);cv.width=cv.height=size*px;cv.style.width=cv.style.height=size+'px';
 const win=Math.floor(Math.random()*so.faces.length),f=so.faces[win],nums=so.faces.map((_,i)=>1+(i*7+3)%Math.max(d.s,so.faces.length));const dup=nums.indexOf(d.v);if(dup>=0)nums[dup]=nums[win];nums[win]=d.v;
 const base=mm(rot([1,0,0],-.16),mm(rot([0,1,0],.14),[f.r,f.u,f.n])),axis=V.norm([Math.random()-.5,Math.random()-.5,(Math.random()-.5)*.6]),spin=10+Math.random()*5;
-const g=cv.getContext('2d');
-const draw=(t,crit)=>{const e=1-Math.pow(1-t,3),M=mm(rot(axis,spin*(1-e)),base),S2=size*px,hop=Math.abs(Math.sin(t*Math.PI*3))*(1-t)*S2*.1,cx=S2/2,cy=S2/2-hop,R=S2*.4;
+const g=cv.getContext('2d'),xm=(d.skin||diceSkin())=='natale';
+const draw=(t,crit)=>{const e=1-Math.pow(1-t,3),M=mm(rot(axis,spin*(1-e)),base),S2=size*px,hop=Math.abs(Math.sin(t*Math.PI*3))*(1-t)*S2*.1,cx=S2/2,cy=S2*(xm?.54:.5)-hop,R=S2*(xm?.37:.4);
 g.clearRect(0,0,S2,S2);g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(cx,S2*.91,R*(.85-hop/S2),R*.14,0,0,7);g.fill();
 const pts=so.v.map(p=>{const q=V.mul(M,p),k=1+q[2]*.08;return[cx+q[0]*R*k,cy-q[1]*R*k]});
+let top=cy;if(xm)for(const p of pts)top=Math.min(top,p[1]);
 for(const{x,i,n}of so.faces.map((x,i)=>({x,i,n:V.mul(M,x.n)})).filter(o=>o.n[2]>0).sort((a,b)=>a.n[2]-b.n[2])){
 const l=Math.max(0,V.dot(n,V.norm([-.4,.6,.7]))),hue=crit>0?[70+l*185,50+l*150,8+l*30]:crit<0?[55+l*150,8+l*22,8+l*18]:[40+l*120,12+l*24,14+l*22];
-if(OPT.skin=='warlock'&&!crit){hue.splice(0,3,...(nums.length%4?[40+l*60,15+l*25,75+l*120]:[60+l*90,20+l*40,110+l*140]))}if(OPT.skin=='kawaii'&&!crit){hue.splice(0,3,120+l*135,30+l*120,90+l*130)}if(OPT.skin=='xmas'&&!crit){const G=nums.length%4?[10+l*40,75+l*105,45+l*60]:[110+l*130,10+l*22,20+l*22];hue.splice(0,3,...G)}g.beginPath();x.ids.forEach((m,j)=>g[j?'lineTo':'moveTo'](...pts[m]));g.closePath();g.fillStyle=`rgb(${hue.map(Math.round)})`;g.fill();g.lineWidth=S2*.011;g.lineJoin='round';g.strokeStyle=OPT.skin=='xmas'?'#fff':'#d9b45a';g.stroke();
+if(OPT.skin=='warlock'&&!crit){hue.splice(0,3,...(nums.length%4?[40+l*60,15+l*25,75+l*120]:[60+l*90,20+l*40,110+l*140]))}if(OPT.skin=='kawaii'&&!crit){hue.splice(0,3,120+l*135,30+l*120,90+l*130)}if(OPT.skin=='xmas'&&!crit){const G=nums.length%4?[10+l*40,75+l*105,45+l*60]:[110+l*130,10+l*22,20+l*22];hue.splice(0,3,...G)}if(xm&&!crit)hue.splice(0,3,...(i%2?[10+l*30,70+l*110,40+l*55]:[100+l*140,8+l*22,18+l*22]));
+g.beginPath();x.ids.forEach((m,j)=>g[j?'lineTo':'moveTo'](...pts[m]));g.closePath();g.fillStyle=`rgb(${hue.map(Math.round)})`;g.fill();
+if(xm)frost(x,i,n,pts);g.lineWidth=S2*.011;g.lineJoin='round';g.strokeStyle=xm?'#f4d06f':OPT.skin=='xmas'?'#fff':'#d9b45a';g.stroke();
 const c=V.mul(M,x.c),r=V.mul(M,x.r),u=V.mul(M,x.u),k=1+c[2]*.08;g.save();g.transform(r[0],-r[1],-u[0],u[1],cx+c[0]*R*k,cy-c[1]*R*k);
-const label=String(nums[i]),fs=x.size*R*(label.length>2?.75:label.length>1?.98:1.2);g.font=`700 ${fs}px Cinzel,Georgia,serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=crit>0?'#2a1700':'#fbe8b0';g.fillText(label,0,fs*.06);g.restore()}};
+const label=String(nums[i]),fs=x.size*R*(label.length>2?.75:label.length>1?.98:1.2);g.font=`700 ${fs}px Cinzel,Georgia,serif`;g.textAlign='center';g.textBaseline='middle';if(xm&&crit<=0){g.lineWidth=fs*.14;g.strokeStyle='#3a0a0a';g.strokeText(label,0,fs*.06)}g.fillStyle=crit>0?'#2a1700':xm?'#fff':'#fbe8b0';g.fillText(label,0,fs*.06);g.restore()}
+if(xm)hat(cx+S2*.02,top+S2*.045,S2*.2)};
+// neve posata sulle facce rivolte in alto, più qualche fiocco
+function frost(x,i,n,pts){const P=x.ids.map(m=>pts[m]),ys=P.map(p=>p[1]),y0=Math.min(...ys),h=Math.max(...ys)-y0;g.save();g.clip();
+if(n[1]>.25){const gr=g.createLinearGradient(0,y0,0,y0+h*.6);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,y0,cv.width,h*.6)}
+g.fillStyle='rgba(255,255,255,.75)';const mx=P.reduce((a,p)=>a+p[0],0)/P.length,my=ys.reduce((a,b)=>a+b,0)/ys.length;
+for(let k=0;k<3;k++){const p=P[(i+k)%P.length],t=.45+.12*k;g.beginPath();g.arc(mx+(p[0]-mx)*t,my+(p[1]-my)*t,cv.width*.006*(1+(i+k)%2),0,7);g.fill()}g.restore()}
+function hat(x,y,w){g.save();g.translate(x,y);g.rotate(.18);g.fillStyle='#c8102e';g.beginPath();g.moveTo(-w*.55,0);g.quadraticCurveTo(-w*.1,-w*1.05,w*.75,-w*.5);g.quadraticCurveTo(w*.3,-w*.45,w*.5,0);g.closePath();g.fill();
+g.fillStyle='#fff';g.shadowColor='#0006';g.shadowBlur=w*.08;g.beginPath();g.roundRect?g.roundRect(-w*.66,-w*.08,w*1.28,w*.26,w*.13):g.rect(-w*.66,-w*.08,w*1.28,w*.26);g.fill();g.beginPath();g.arc(w*.78,-w*.48,w*.15,0,7);g.fill();g.restore()}
 return{cv,draw}}
 const fx=document.createElement('dialog');fx.id='fx';document.body.appendChild(fx);
 let fxRun=0,fxSkip=null,fxTimers=[];
@@ -651,7 +666,7 @@ out[id]={mt:top.mt,title:top.title,paper:top.paper,s:[...m.values()].sort((p,q)=
 })();
 const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas><small>Menu rapido: tieni ferma la punta sul foglio per mezzo secondo.</small></section>`;
 const pageMap=()=>`<section class="nb"><h2>Mappa</h2><div id="nbar"></div><div class="mapbox"><canvas id="pad" data-map="1" aria-label="Mappa dell'isola, annotabile con la penna"></canvas></div><small>Menu rapido: tieni ferma la punta per mezzo secondo.</small></section>`;
-const BUILDV='1798072101';
+const BUILDV='1798227260';
 // ---------- Enciclopedia ----------
 // Il catalogo è già nell'app; regole, glossario e mostri arrivano da enc.js, caricato a parte.
 let encLoad=null,encOpen=new Set,encQuery='',encCache=null;
@@ -1012,7 +1027,7 @@ g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shado
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 setTimeout(()=>loadEnc().catch(()=>{}),600);
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798072101';
+const BUILD='1798227260';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
