@@ -78,12 +78,14 @@ dialog .back{margin-bottom:10px}
 .mapbox{overflow:auto;max-height:72vh;border-radius:8px;background:#1d2f36;-webkit-overflow-scrolling:touch}
 .mapbox #pad{display:block;width:100%;max-width:none;aspect-ratio:1000/695;background:#1d2f36;border:0}
 .dado-scelta{flex-wrap:nowrap;align-items:center}.dado-scelta img{flex:none}
-#cbat{position:sticky;z-index:1;max-width:1000px;margin:0 auto;padding:0 12px}
-#cbat:empty{display:none}
-#cbat .cbar{margin:8px 0 0;padding:8px 10px;max-height:60vh;overflow:auto}
-#cbat summary{display:flex;justify-content:space-between;gap:8px;align-items:center;cursor:pointer;min-height:28px;list-style:none}
-#cbat summary::-webkit-details-marker{display:none}
-#cbat summary b::after{content:' ▾'}#cbat details[open] summary b::after{content:' ▴'}
+#cbat .fab{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:4;width:60px;height:60px;border-radius:50%;padding:0;font-size:28px;line-height:1;box-shadow:0 6px 18px #000a}
+#cbat .cbar{position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:4;width:min(370px,calc(100vw - 24px));max-height:min(72vh,calc(100vh - 110px));overflow:auto;overscroll-behavior:contain;margin:0;padding:10px 12px;box-sizing:border-box}
+.xmas #cbat .cbar{position:fixed}.xmas #cbat .cbar::after{display:none}
+#cbat .cbh{display:flex;justify-content:space-between;align-items:center}
+#cbat .cbh button{min-width:36px}
+.fabon #toast{bottom:84px}
+.cbopen #toast{top:14px;bottom:auto}
+footer{padding-bottom:84px!important}
 #cbat em{font-style:normal;color:#1d6fa5;font-weight:700}
 #cbat .r{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #cbat .c{flex:1 1 72px;border:1px solid var(--line);border-radius:8px;padding:4px;text-align:center;display:block}
@@ -681,7 +683,7 @@ out[id]={mt:top.mt,title:top.title,paper:top.paper,s:[...m.values()].sort((p,q)=
 })();
 const pageNotes=()=>`<section class="nb"><h2>Appunti</h2><input id="ntitle" placeholder="Titolo della pagina" aria-label="Titolo della pagina" autocomplete="off"><div id="nbar"></div><canvas id="pad" aria-label="Pagina di appunti a mano libera"></canvas><small>Menu rapido: tieni ferma la punta sul foglio per mezzo secondo.</small></section>`;
 const pageMap=()=>`<section class="nb"><h2>Mappa</h2><div id="nbar"></div><div class="mapbox"><canvas id="pad" data-map="1" aria-label="Mappa dell'isola, annotabile con la penna"></canvas></div><small>Menu rapido: tieni ferma la punta per mezzo secondo.</small></section>`;
-const BUILDV='1798664665';
+const BUILDV='1798665231';
 // ---------- Enciclopedia ----------
 // Il catalogo è già nell'app; regole, glossario e mostri arrivano da enc.js, caricato a parte.
 let encLoad=null,encOpen=new Set,encQuery='',encCache=null;
@@ -803,24 +805,22 @@ Dati:()=>optBox()+syncBox()+box('Personaggi',`<div class="row"><button data-a="n
 +box('Salva o trasferisci la scheda',`<p>Copia di riserva della scheda aperta: copia il testo e conservalo, oppure importane uno.</p><textarea id="json">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Copia</button><button data-a="import">Importa dal riquadro</button></div>`)
 +`<div class="egg"><button type="button" data-a="egg">🎲 Se esce 13 ti devo tirare fortissimo il dado</button></div>`};
 
-// Sezione Battaglia: tendina in cima alla Scheda, con le cose che servono durante il combattimento
-const CBKEY='dnd-cbar';
-let cbOpen=(()=>{try{return localStorage.getItem(CBKEY)=='1'}catch(e){return false}})();
-function battle(){const el=$('cbat');if(tab!='Scheda'){el.innerHTML='';return}
+// Battaglia: pallino in basso a destra che apre un riquadro con le cose che servono in combattimento
+let cbOpen=false;
+function battle(){const el=$('cbat'),via=['Appunti','Mappa','Enciclopedia','Dati'].includes(tab);document.body.classList.toggle('cbopen',cbOpen&&!via);document.body.classList.toggle('fabon',!via);if(via){el.innerHTML='';return}
+const top=el.querySelector('.cbar')?.scrollTop||0;
 const dots=(t,used)=>'●'.repeat(Math.max(0,t-used))+'○'.repeat(Math.min(t,used));
 const hp=`${num('hp')} / ${num('hpmax')}${num('temp')?` <em>+${num('temp')}</em>`:''}`;
 const slots=Object.entries(slotTotals()).filter(([,n])=>n>0).map(([l,n])=>`<div class="c"><small>Slot ${l}°</small><div class="pips">${Array.from({length:Math.min(9,n)},(_,i)=>`<button type="button" data-a="slot" data-n="${l}" data-b="${i+1}" aria-label="Slot di ${l}° ${i+1}">${(S.used[l]||0)>i?'○':'●'}</button>`).join('')}</div></div>`).join('');
 const uses=['features','traits','feats'].flatMap(k=>S[k].map((x,i)=>({x,i,k}))).filter(o=>+o.x.uses>0).map(({x,i,k})=>`<button type="button" class="c" data-a="use" data-k="${k}" data-i="${i}"><small>${esc(x.name)}</small><span class="dots">${dots(+x.uses,x.spent||0)}</span></button>`).join('');
 let k='weapons',i=S.weapons.findIndex(x=>/deflagrazione/i.test(x.name));if(i<0&&S.weapons.length)i=0;const w=S.weapons[i];
-el.innerHTML=`<section class="cbar"><details ${cbOpen?'open':''}><summary><b>⚔️ Battaglia</b><span>PF ${hp} · CA ${num('ac')}</span></summary>
+el.innerHTML=`${cbOpen?`<section class="cbar" role="dialog" aria-label="Battaglia"><div class="cbh"><b>⚔️ Battaglia</b><button type="button" data-a="battle" aria-label="Chiudi la battaglia">✕</button></div>
 <div class="r"><div class="c" style="flex:2"><small>Punti ferita</small><b>${hp}</b></div><div class="c"><small>CA</small><b>${num('ac')}</b></div>${slots}</div>
 <div class="r"><input id="cdelta" type="number" min="0" inputmode="numeric" placeholder="Valore" aria-label="Danni o cure in battaglia"><button type="button" data-a="hurt" data-in="cdelta">− Danni</button><button type="button" data-a="heal" data-in="cdelta">+ Cure</button></div>
 ${uses?`<div class="r usi">${uses}</div>`:''}
-${w?`<div class="r"><button type="button" class="on" data-a="atk" data-k="${k}" data-i="${i}" style="flex:1">${esc(w.name)} · Colpisci</button><button type="button" data-a="dmg" data-k="${k}" data-i="${i}">Danni</button></div>`:''}</details></section>`;
-// la tendina resta agganciata sotto il menu mentre si scorre
-el.style.top=document.querySelector('nav').offsetHeight+'px'}
-document.addEventListener('toggle',e=>{if(!e.target.closest?.('#cbat'))return;cbOpen=e.target.open;try{localStorage.setItem(CBKEY,cbOpen?'1':'0')}catch(x){}},true);
-addEventListener('resize',()=>{$('cbat').style.top=document.querySelector('nav').offsetHeight+'px'});
+${w?`<div class="r"><button type="button" class="on" data-a="atk" data-k="${k}" data-i="${i}" style="flex:1">${esc(w.name)} · Colpisci</button><button type="button" data-a="dmg" data-k="${k}" data-i="${i}">Danni</button></div>`:''}</section>`:''}<button type="button" class="fab${cbOpen?' on':''}" data-a="battle" aria-expanded="${cbOpen}" aria-label="Battaglia">⚔️</button>`;
+const box=el.querySelector('.cbar');if(box)box.scrollTop=top}
+addEventListener('keydown',e=>{if(e.key=='Escape'&&cbOpen&&!$('dlg').open){cbOpen=false;battle()}});
 function render(){
 if(tab=='Imp'&&!hasImp())tab='Scheda';
 $('head').innerHTML=`<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><select id="who" aria-label="Personaggio">${DB.list.map((c,i)=>`<option value="${i}" ${i==DB.cur?'selected':''}>${esc(c.f.name||'Senza nome')}</option>`).join('')}</select><button data-a="mode" class="${mode?'on':''}" style="white-space:nowrap">${['Svantaggio','Tiro normale','Vantaggio'][mode+1]}</button></div>`+status()
@@ -920,6 +920,7 @@ else if(a=='mode')mode=mode==0?1:mode==1?-1:0;
 else if(a=='prof')S.prof[n]=((S.prof[n]||0)+1)%(n.startsWith('ts_')?2:3);
 else if(a=='use')x.spent=((x.spent||0)+1)%(+x.uses+1);
 else if(a=='slot')S.used[n]=S.used[n]==b?b-1:b;
+else if(a=='battle'){cbOpen=!cbOpen;return battle()}
 else if(a=='deathroll')return deathSave();
 else if(a=='death')S.death[n]=S.death[n]==b?b-1:b;
 else if(a=='hurt'||a=='heal'){let v=Math.max(0,+$(t.dataset.in||'delta').value||0);if(a=='heal'){if(v>0){if(num('hp')==0)S.death={s:0,f:0};S.f.hp=Math.min(num('hpmax'),num('hp')+v)}}else{const ab=Math.min(v,num('temp'));S.f.temp=num('temp')-ab;S.f.hp=Math.max(0,num('hp')-(v-ab));if(v>0&&S.f.conc)setTimeout(()=>{damaged(v)})}}
@@ -1061,7 +1062,7 @@ g.fillStyle=`rgba(${c},${(f.rune?.45:.75)*(.6+.4*Math.sin(t/400+f.p))})`;g.shado
 if(f.rune){g.font='20px serif';g.fillText(f.rune,x,y)}else{g.beginPath();g.arc(x,y,f.r,0,7);g.fill()}}};requestAnimationFrame(tick)})();
 setTimeout(()=>loadEnc().catch(()=>{}),600);
 // aggiornamento automatico: all'apertura e ogni volta che si torna nell'app
-const BUILD='1798664665';
+const BUILD='1798665231';
 if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const update=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const{v}=await r.json();
